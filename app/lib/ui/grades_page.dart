@@ -66,7 +66,7 @@ class _GradesPageState extends State<GradesPage> {
             _subjectCard(g),
             const SizedBox(height: 12),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           _key(grades),
           // Room to scroll the last band clear of the bottom nav.
           const SizedBox(height: 72),
@@ -369,7 +369,7 @@ class _GradesPageState extends State<GradesPage> {
             boxed: false,
           ),
         if (lettered) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           _keyHeading('Bands, and where each subject sits'),
           for (final b in ordered) _bandKeyRow(b, grades),
         ],
@@ -396,7 +396,7 @@ class _GradesPageState extends State<GradesPage> {
     String meaning, {
     bool boxed = true,
   }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
+    padding: const EdgeInsets.symmetric(vertical: 2),
     child: Row(
       spacing: 12,
       children: [
@@ -423,8 +423,8 @@ class _GradesPageState extends State<GradesPage> {
         if (g.average != null && bandFor(g.average! * 100, bands) == b) g,
     ];
     return Container(
-      margin: const EdgeInsets.only(top: 2),
-      padding: const EdgeInsets.fromLTRB(10, 4, 0, 4),
+      margin: const EdgeInsets.only(top: 1),
+      padding: const EdgeInsets.fromLTRB(10, 3, 0, 3),
       decoration: BoxDecoration(
         border: Border(
           left: BorderSide(color: colourOfBand(b, bands), width: 4),
@@ -489,7 +489,7 @@ class _GradesPageState extends State<GradesPage> {
   }
 
   Widget _heading(String text) => Padding(
-    padding: const EdgeInsets.only(top: 14, bottom: 2),
+    padding: const EdgeInsets.only(top: 10, bottom: 2),
     child: Row(
       spacing: 8,
       children: [
@@ -644,7 +644,7 @@ class _GradesPageState extends State<GradesPage> {
     Widget? note,
     Color? metaColour,
   }) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 7),
+    padding: const EdgeInsets.symmetric(vertical: 6),
     decoration: BoxDecoration(
       border: first
           ? null
@@ -707,8 +707,8 @@ class _GradesPageState extends State<GradesPage> {
     // sans, the floor and the figure as data in mono, so the block reads as
     // a list of bands rather than a wall of capitals.
     return Container(
-      margin: const EdgeInsets.only(top: 2),
-      padding: const EdgeInsets.fromLTRB(10, 4, 0, 4),
+      margin: const EdgeInsets.only(top: 1),
+      padding: const EdgeInsets.fromLTRB(10, 3, 0, 3),
       decoration: BoxDecoration(
         border: Border(
           left: BorderSide(color: colourOfBand(b, bands), width: 4),
