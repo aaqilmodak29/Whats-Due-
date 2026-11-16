@@ -84,7 +84,7 @@ class _AssignmentCardState extends State<AssignmentCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             spacing: _kRowGap,
             children: [
@@ -98,10 +98,13 @@ class _AssignmentCardState extends State<AssignmentCard> {
                             '${t.subtasks.length} steps done, tap to '
                             '${open ? 'collapse' : 'expand'}'
                       : '${t.text}, tap to add steps',
+                  // The figures ride straight after the words they belong
+                  // to rather than at the far edge, so a step count reads as
+                  // the task's and not as a stray number by the remove.
                   child: Row(
                     spacing: 8,
                     children: [
-                      Expanded(
+                      Flexible(
                         child: Text(t.text, style: _taskStyle(t.done)),
                       ),
                       // `pt`, not `m` — `5m` beside `45m` would read as two
@@ -150,9 +153,9 @@ class _AssignmentCardState extends State<AssignmentCard> {
       margin: EdgeInsets.only(
         left: (handled ? _kGrip + _kRowGap : 0) + _kCheck / 2,
         top: 2,
-        bottom: 8,
+        bottom: 4,
       ),
-      padding: const EdgeInsets.only(left: _kStepGap, bottom: 2),
+      padding: const EdgeInsets.only(left: _kStepGap),
       decoration: BoxDecoration(
         border: Border(left: BorderSide(color: C.rule)),
       ),
@@ -160,7 +163,7 @@ class _AssignmentCardState extends State<AssignmentCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 8),
+            padding: const EdgeInsets.only(bottom: 6),
             child: _taskMeta(store, t),
           ),
           _Reorderable(
@@ -169,7 +172,7 @@ class _AssignmentCardState extends State<AssignmentCard> {
               for (final (i, s) in t.subtasks.indexed)
                 Padding(
                   key: ValueKey(s.id),
-                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  padding: const EdgeInsets.symmetric(vertical: 1),
                   child: Row(
                     spacing: _kStepGap,
                     children: [
@@ -207,9 +210,10 @@ class _AssignmentCardState extends State<AssignmentCard> {
     );
   }
 
-  /// The open task's rubric marks and effort estimate: two small labelled
-  /// boxes of one height side by side, so the pair reads as one row of a form
-  /// and leaves the rail room to breathe.
+  /// The open task's rubric marks and effort estimate: the app's compact
+  /// fields, two of one size side by side under the same labels as every
+  /// other form, so the pair reads as the edit sheet's fields at a step's
+  /// scale rather than a form of their own.
   ///
   /// The estimate is a choice of presets rather than a free number field: a
   /// student guessing to the minute is inventing precision, and the rough shape
@@ -234,7 +238,7 @@ class _AssignmentCardState extends State<AssignmentCard> {
         ),
       ),
       SizedBox(
-        width: _kTimeField,
+        width: _kMarksField,
         child: LabelledField(
           label: 'Time',
           child: _EstimatePicker(
@@ -556,7 +560,7 @@ class _AssignmentCardState extends State<AssignmentCard> {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.only(top: 6),
+          padding: const EdgeInsets.only(top: 4),
           child: _AddRow(
             controller: _taskController,
             focusNode: _taskFocus,
@@ -565,7 +569,7 @@ class _AssignmentCardState extends State<AssignmentCard> {
             onSubmit: _pushTask,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Row(
           children: [
             if (a.done)
@@ -766,12 +770,7 @@ class _AddRow extends StatelessWidget {
           controller: controller,
           focusNode: focusNode,
           style: T.body,
-          decoration: fieldDecoration(hint: hint).copyWith(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 9,
-            ),
-          ),
+          decoration: fieldDecoration(hint: hint, dense: true),
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => onSubmit(),
         ),
@@ -878,7 +877,7 @@ class _EstimatePicker extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(side: BorderSide(color: C.ink, width: 1.5)),
       menuPadding: const EdgeInsets.symmetric(vertical: 4),
-      constraints: const BoxConstraints(minWidth: _kTimeField),
+      constraints: const BoxConstraints(minWidth: _kMarksField),
       items: [
         for (final m in kEstimateChoices) _item(m, minutes == m),
       ],
@@ -917,24 +916,20 @@ class _EstimatePicker extends StatelessWidget {
         semanticLabel: set
             ? 'Time for $task, ${formatMinutes(minutes!)}, change it'
             : 'Time for $task, not set, set it',
-        child: Container(
-          height: _kMetaHeight,
-          padding: const EdgeInsets.only(left: 10, right: 6),
-          decoration: BoxDecoration(
-            color: C.field,
-            border: Border.all(color: C.rule),
+        // The compact [NumberField]'s own decoration, hint and arrow from the
+        // subject menu, so the two boxes are one kind of field.
+        child: InputDecorator(
+          isEmpty: !set,
+          decoration: fieldDecoration(
+            hint: 'e.g. 1h',
+            mono: true,
+            dense: true,
+          ).copyWith(
+            hintMaxLines: 1,
+            suffixIcon: Icon(Icons.arrow_drop_down, color: C.ink, size: 20),
+            suffixIconConstraints: const BoxConstraints(minWidth: 24),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  set ? formatMinutes(minutes!) : 'e.g. 1h',
-                  style: set ? T.monoInput : T.monoInput.copyWith(color: C.muted),
-                ),
-              ),
-              Icon(Icons.expand_more, size: 16, color: C.ink),
-            ],
-          ),
+          child: Text(set ? formatMinutes(minutes!) : '', style: T.monoInput),
         ),
       ),
     );
@@ -950,11 +945,9 @@ const double _kStepGrip = _kGrip;
 const double _kStepGap = 8;
 const double _kStepCheck = 15;
 
-/// The open task's MARKS box and TIME control: one width for the number,
-/// one height for both, so the pair is a single row of a form.
-const double _kMarksField = 76;
-const double _kTimeField = 96;
-const double _kMetaHeight = 36;
+/// The open task's MARKS box and TIME menu: one width for both, so the pair
+/// is a single row of a form.
+const double _kMarksField = 100;
 
 /// The open card's DUE, TASKS and SUBJECT values each sit in a slot this
 /// tall, so the three share one baseline.
