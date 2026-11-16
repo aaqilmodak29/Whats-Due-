@@ -124,6 +124,7 @@ class _BackupSectionsState extends State<BackupSections> {
 
     return Column(
       children: [
+        const SettingsGroup('Notifications'),
         SettingsSection(
           title: 'Reminders',
           // The state sits under the title and the switch beside both, the
@@ -191,7 +192,7 @@ class _BackupSectionsState extends State<BackupSections> {
           ],
         ),
         // Reminders is a group of its own; the backup cards are the next.
-        const SizedBox(height: SettingsSection.groupGap),
+        const SettingsGroup('Data'),
 
         SettingsSection(
           title: 'Export',
@@ -364,8 +365,9 @@ class _BackupSectionsState extends State<BackupSections> {
 ///
 /// Every card on the page shares the spacing below, so the page has one
 /// rhythm: the same inset on every side, the same step from a title to what
-/// it heads and from one block to the next, a narrow gap between related
-/// cards and a wider one between groups of them.
+/// it heads and from one block to the next, and one gap between any two
+/// cards. Groups of cards are told apart by a [SettingsGroup] label, not by
+/// extra space: two gap sizes read as uneven rather than as grouping.
 class SettingsSection extends StatelessWidget {
   const SettingsSection({
     super.key,
@@ -385,13 +387,8 @@ class SettingsSection extends StatelessWidget {
   /// Between blocks inside a card: prose, a field, a row of actions.
   static const blockGap = 12.0;
 
-  /// Between cards in one group.
+  /// Between any two cards, in a group or across one.
   static const cardGap = 12.0;
-
-  /// Between groups of cards. Wide enough that a card at the head of a group,
-  /// scrolled to the top of the screen, has only paper above it rather than a
-  /// strip of the card before.
-  static const groupGap = 28.0;
 
   final String title;
   final List<Widget> children;
@@ -429,5 +426,27 @@ class SettingsSection extends StatelessWidget {
         ],
       ],
     ),
+  );
+}
+
+/// The small mono label over a group of Settings cards ("APP", "DATA"). It
+/// sits one card gap below the card before and a little closer to the cards
+/// it names, so groups read by their names rather than by a wider gap. The first group on the page passes
+/// [first], since the page title already sits above it.
+///
+class SettingsGroup extends StatelessWidget {
+  const SettingsGroup(this.label, {super.key, this.first = false});
+
+  final String label;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: EdgeInsets.only(
+      top: first ? 0 : SettingsSection.cardGap,
+      bottom: 6,
+    ),
+    child: Text(label.toUpperCase(), style: T.group),
   );
 }

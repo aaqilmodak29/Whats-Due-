@@ -126,14 +126,23 @@ class _AssignmentCardState extends State<AssignmentCard> {
             ],
           ),
         ),
+        // The task's marks and time take the card's full width, under the
+        // task row and above its steps, rather than squeezed inside the
+        // steps' indent.
+        if (open)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 10),
+            child: _taskMeta(store, t),
+          ),
         if (open) _steps(store, t, handled: index != null),
       ],
     );
   }
 
-  /// Steps sit one level down from their task: hung off a hairline dropped
-  /// from its checkbox, with a smaller box, a
-  /// smaller grip and remove, and tighter rows. No box around any of it.
+  /// Steps sit one level down from their task: hung off a hairline under
+  /// its checkbox, with a smaller box and tighter rows. The grip and remove
+  /// are the task row's own, one size and one tap target for every row.
+  /// No box around any of it.
   ///
   /// [handled] is whether the task rows carry grips, so the rail drops from
   /// the checkbox wherever it sits.
@@ -158,10 +167,6 @@ class _AssignmentCardState extends State<AssignmentCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 8),
-            child: _taskMeta(store, t),
-          ),
           _Reorderable(
             onReorder: (from, to) => store.moveSubtask(t, from, to),
             children: [
@@ -173,11 +178,7 @@ class _AssignmentCardState extends State<AssignmentCard> {
                     spacing: _kStepGap,
                     children: [
                       if (stepHandles)
-                        _DragHandle(
-                          index: i,
-                          label: 'step ${s.text}',
-                          size: _kStepGrip,
-                        ),
+                        _DragHandle(index: i, label: 'step ${s.text}'),
                       _Check(
                         done: s.done,
                         size: _kStepCheck,
@@ -189,7 +190,6 @@ class _AssignmentCardState extends State<AssignmentCard> {
                       _RowRemove(
                         onTap: () => store.deleteSubtask(t, s),
                         semanticLabel: 'Remove step ${s.text}',
-                        glyph: 13,
                       ),
                     ],
                   ),
@@ -199,7 +199,7 @@ class _AssignmentCardState extends State<AssignmentCard> {
           _StepField(
             controller: _subtaskController,
             focusNode: _subtaskFocus,
-            indent: stepHandles ? _kStepGrip + _kStepGap : 0,
+            indent: stepHandles ? _kGrip + _kStepGap : 0,
             onSubmit: () => _pushSubtask(t),
           ),
         ],
@@ -208,9 +208,9 @@ class _AssignmentCardState extends State<AssignmentCard> {
   }
 
   /// The open task's rubric marks and effort estimate: two labelled fields
-  /// side by side, the marks a small boxed number and the estimate a boxed
-  /// row of presets of the same height, so the pair reads as one row of a
-  /// form rather than loose words.
+  /// side by side across the card's full width, the marks a small boxed
+  /// number and the estimate a boxed row of presets of the same height, so
+  /// the pair reads as one row of a form rather than loose words.
   ///
   /// The estimate is a row of preset words rather than a free number field: a
   /// student guessing to the minute is inventing precision, and the rough shape
@@ -218,7 +218,7 @@ class _AssignmentCardState extends State<AssignmentCard> {
   /// clears it.
   Widget _taskMeta(AppStore store, Task t) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 10,
+    spacing: 12,
     children: [
       SizedBox(
         width: _kMarksField,
@@ -580,21 +580,21 @@ class _AssignmentCardState extends State<AssignmentCard> {
           ),
         ),
         const SizedBox(height: 12),
+        // One primary, one secondary, one icon: the lime Mark submitted and
+        // the outlined Edit are one height and one hairline ink outline, the
+        // weight of the open card's own edge, so the lime sits in the card
+        // rather than shouting over it.
         Row(
           children: [
-            GhostButton(
+            _CardButton(
               label: a.done ? 'Reopen' : 'Mark submitted',
-              filled: !a.done,
+              primary: !a.done,
               onPressed: () => store.toggleSubmitted(a),
             ),
             const Spacer(),
-            Tap(
-              onTap: () => showEditSheet(context, store, a),
-              semanticLabel: 'Edit',
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                child: Text('EDIT', style: T.ghost(C.ink)),
-              ),
+            _CardButton(
+              label: 'Edit',
+              onPressed: () => showEditSheet(context, store, a),
             ),
             Tap(
               onTap: _confirmDelete,
@@ -607,6 +607,38 @@ class _AssignmentCardState extends State<AssignmentCard> {
           ],
         ),
       ],
+    ),
+  );
+}
+
+/// The open card's buttons: a mono word in a hairline ink box, lime-filled
+/// for the card's one primary. Shorter than the app's [GhostButton] and with
+/// the card edge's 1px outline rather than its 1.5px, so a row of them sits
+/// level with the add field above instead of outweighing it.
+class _CardButton extends StatelessWidget {
+  const _CardButton({
+    required this.label,
+    required this.onPressed,
+    this.primary = false,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) => Tap(
+    onTap: onPressed,
+    semanticLabel: label,
+    child: Container(
+      // Narrower than the app's buttons by a pixel a side: the row has to
+      // fit a 360px phone with the delete glyph beside it.
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: primary ? C.mark : null,
+        border: Border.all(color: C.ink),
+      ),
+      child: Text(label.toUpperCase(), style: T.ghost(primary ? C.onMark : C.ink)),
     ),
   );
 }
@@ -685,17 +717,10 @@ class _Reorderable extends StatelessWidget {
 /// at least two things to put in order — but always visible, and named for
 /// screen readers, which also get the list's move up and down actions.
 class _DragHandle extends StatelessWidget {
-  const _DragHandle({
-    required this.index,
-    required this.label,
-    this.size = _kGrip,
-  });
+  const _DragHandle({required this.index, required this.label});
 
   final int index;
   final String label;
-
-  /// Smaller for a step than for a task.
-  final double size;
 
   @override
   Widget build(BuildContext context) => ReorderableDragStartListener(
@@ -705,10 +730,9 @@ class _DragHandle extends StatelessWidget {
       label: 'Drag to reorder $label',
       child: MouseRegion(
         cursor: SystemMouseCursors.grab,
-        child: SizedBox(
-          width: size,
-          height: 24,
-          child: Icon(Icons.drag_indicator, size: size, color: C.muted),
+        child: SizedBox.square(
+          dimension: _kControl,
+          child: Icon(Icons.drag_indicator, size: _kGlyph, color: C.muted),
         ),
       ),
     ),
@@ -857,17 +881,22 @@ class _EstimateChip extends StatelessWidget {
   );
 }
 
-/// Task rows: grip, gap, checkbox. Steps are a size down on each.
-const double _kGrip = 16;
-const double _kRowGap = 10;
+/// Every row's grip and remove, task or step: one glyph size in one square
+/// tap target, so the controls at each end of every row match.
+const double _kGlyph = 16;
+const double _kControl = 24;
+
+/// Task rows: grip, gap, checkbox. Steps keep the grip and remove at full
+/// size and step down only the gap and the checkbox.
+const double _kGrip = _kControl;
+const double _kRowGap = 8;
 const double _kCheck = 19;
-const double _kStepGrip = 14;
 const double _kStepGap = 8;
 const double _kStepCheck = 15;
 
 /// The open task's MARKS box and TIME control: one width for the number,
 /// one height for both, so the pair is a single row of a form.
-const double _kMarksField = 76;
+const double _kMarksField = 84;
 const double _kMetaHeight = 36;
 
 /// The open card's DUE, TASKS and SUBJECT values each sit in a slot this
@@ -935,26 +964,18 @@ class _Check extends StatelessWidget {
 /// the drag handle opposite it, so a row carries one weight of control at
 /// each end rather than a mix.
 class _RowRemove extends StatelessWidget {
-  const _RowRemove({
-    required this.onTap,
-    required this.semanticLabel,
-    this.glyph = 16,
-  });
+  const _RowRemove({required this.onTap, required this.semanticLabel});
 
   final VoidCallback onTap;
   final String semanticLabel;
-
-  /// Smaller for a step than for a task.
-  final double glyph;
 
   @override
   Widget build(BuildContext context) => Tap(
     onTap: onTap,
     semanticLabel: semanticLabel,
-    child: SizedBox(
-      width: 24,
-      height: 24,
-      child: Center(child: CloseGlyph(size: glyph)),
+    child: SizedBox.square(
+      dimension: _kControl,
+      child: Center(child: CloseGlyph(size: _kGlyph)),
     ),
   );
 }

@@ -115,12 +115,14 @@ class UpdateSection extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 6),
+      // The state in ink mono, the way "UP TO DATE" and every switch's state
+      // reads on this page; muted sans here read as faint small print.
       Text(
         Updater.canSelfInstall
-            ? 'Update available · ${_size(release.apkBytes)}'
+            ? 'Update available · ${_size(release.apkBytes)}'.toUpperCase()
             : 'Update available · ${_size(release.apkBytes)}. This platform '
                   'cannot install it for you — download it from:',
-        style: T.emptyBody,
+        style: Updater.canSelfInstall ? T.count(C.ink) : T.body,
       ),
       // The link goes on its own line in the data face. Inline, it wrapped
       // mid-URL through the middle of a sentence and was unreadable.
