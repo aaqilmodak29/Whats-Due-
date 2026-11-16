@@ -358,10 +358,19 @@ class AssignmentsPage extends StatelessWidget {
 
         // The list's end, said once: that this is all of it, and for a
         // filtered or submitted list what it is and the way back to the rest.
+        // Under a short list it sits in the middle of the paper left over,
+        // as the empty state does, rather than tucked under the last card
+        // with a bare half-screen below it; under a long one it simply
+        // follows the cards.
         if (shown.isNotEmpty)
-          _ListEnd(
-            head: _endHead(),
-            note: _footer(elsewhere: chipPool.length - shown.length),
+          _FillRest(
+            // Higher than an empty state sits: it closes the cards above
+            // rather than standing on its own.
+            alignment: const Alignment(0, -0.45),
+            child: _ListEnd(
+              head: _endHead(),
+              note: _footer(elsewhere: chipPool.length - shown.length),
+            ),
           ),
 
         if (store.storageBlocked) ...[
@@ -587,9 +596,15 @@ class _ListEnd extends StatelessWidget {
 /// centre in, so this measures its own offset once laid out and sizes itself
 /// to the rest of the viewport. Taller content simply grows past it.
 class _FillRest extends StatefulWidget {
-  const _FillRest({required this.child});
+  const _FillRest({
+    required this.child,
+    this.alignment = const Alignment(0, -0.2),
+  });
 
   final Widget child;
+
+  /// Where [child] sits in the free space.
+  final Alignment alignment;
 
   @override
   State<_FillRest> createState() => _FillRestState();
@@ -622,7 +637,7 @@ class _FillRestState extends State<_FillRest> {
     WidgetsBinding.instance.addPostFrameCallback(_measure);
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: _height),
-      child: Align(alignment: const Alignment(0, -0.2), child: widget.child),
+      child: Align(alignment: widget.alignment, child: widget.child),
     );
   }
 }
