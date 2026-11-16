@@ -580,22 +580,23 @@ class _AssignmentCardState extends State<AssignmentCard> {
           ),
         ),
         const SizedBox(height: 12),
+        // One primary, one secondary, one icon: the lime Mark submitted and
+        // the outlined Edit are one height and one hairline ink outline, the
+        // weight of the open card's own edge, so the lime sits in the card
+        // rather than shouting over it.
         Row(
           children: [
-            GhostButton(
+            _CardButton(
               label: a.done ? 'Reopen' : 'Mark submitted',
-              filled: !a.done,
+              primary: !a.done,
               onPressed: () => store.toggleSubmitted(a),
             ),
             const Spacer(),
-            Tap(
-              onTap: () => showEditSheet(context, store, a),
-              semanticLabel: 'Edit',
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                child: Text('EDIT', style: T.ghost(C.ink)),
-              ),
+            _CardButton(
+              label: 'Edit',
+              onPressed: () => showEditSheet(context, store, a),
             ),
+            const SizedBox(width: 4),
             Tap(
               onTap: _confirmDelete,
               semanticLabel: 'Delete assignment',
@@ -607,6 +608,36 @@ class _AssignmentCardState extends State<AssignmentCard> {
           ],
         ),
       ],
+    ),
+  );
+}
+
+/// The open card's buttons: a mono word in a hairline ink box, lime-filled
+/// for the card's one primary. Shorter than the app's [GhostButton] and with
+/// the card edge's 1px outline rather than its 1.5px, so a row of them sits
+/// level with the add field above instead of outweighing it.
+class _CardButton extends StatelessWidget {
+  const _CardButton({
+    required this.label,
+    required this.onPressed,
+    this.primary = false,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) => Tap(
+    onTap: onPressed,
+    semanticLabel: label,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: BoxDecoration(
+        color: primary ? C.mark : null,
+        border: Border.all(color: C.ink),
+      ),
+      child: Text(label.toUpperCase(), style: T.ghost(primary ? C.onMark : C.ink)),
     ),
   );
 }
