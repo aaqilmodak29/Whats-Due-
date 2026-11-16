@@ -165,7 +165,6 @@ class AssignmentsPage extends StatelessWidget {
     // Nothing tracked at all: search and due windows would have nothing to
     // narrow, so they stay out of the way until there is.
     final hasWork = store.items.isNotEmpty;
-    final query = view.query.trim();
 
     // A panel opened from the title row takes the place of the page's
     // filters: the form sits straight under the title with the list below it,
@@ -178,19 +177,16 @@ class AssignmentsPage extends StatelessWidget {
     final showStrip = hasWork && !panel;
 
     final narrowed = view.filter != filterAll;
-    final filtered =
-        narrowed ||
-        query.isNotEmpty ||
-        view.window != null ||
-        view.selectedDue != null;
-
-    // What the list is showing, before the day filter: the strip fades every
-    // bar with none of it, so a search that matches nothing does not leave
-    // red bars warning about work the list has hidden.
-    final inView = filtered
-        ? _narrow(
+    // What the subject and window filters let through: the strip fades every
+    // bar with none of it, and both of those filters sit on or beside the
+    // strip, so the fade is explained by what is selected next to it. A
+    // search does not fade it: typed in the tab rule below, it left the whole
+    // strip greyed out for no visible reason, and the list and the empty
+    // state already say what the search found.
+    final inView = narrowed || view.window != null
+        ? applyFilters(
             active,
-            byDay: false,
+            window: view.window,
           ).where((a) => _inSubject(a, view.filter)).toSet()
         : null;
 
