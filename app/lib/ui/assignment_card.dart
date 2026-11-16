@@ -603,10 +603,11 @@ class _AssignmentCardState extends State<AssignmentCard> {
   );
 }
 
-/// The open card's one primary, Mark submitted: the highlighter, but toned
-/// down to sit inside a card full of quiet controls, with a 1px ink outline
-/// and a little less padding than a page-level button. The lime still says
-/// "this is the one to press"; it no longer shouts over the tasks above it.
+/// The open card's one primary, Mark submitted, in the forms' commit look:
+/// the solid ink block of Save and Track it, the same size, led by a small
+/// highlighter tick box. The lime still marks "this is the one to press", but
+/// as a ticked box the size of a task's rather than a lime slab, so it never
+/// fights a red overdue rail. One rule on every card, whatever its urgency.
 class _SubmitButton extends StatelessWidget {
   const _SubmitButton({required this.onPressed});
 
@@ -617,18 +618,26 @@ class _SubmitButton extends StatelessWidget {
     onTap: onPressed,
     semanticLabel: 'Mark submitted',
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        // Mixed into the card: paler on the day card, and nearer full
-        // strength on the night one, where a mix turns to olive.
-        color: Color.lerp(
-          C.card,
-          C.mark,
-          Theme.of(context).brightness == Brightness.dark ? .85 : .6,
-        ),
-        border: Border.all(color: C.ink),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      color: C.ink,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          // A ticked task's box in the highlighter, outlined so it holds its
+          // edge on the night card's pale ink as well as the day's dark one.
+          Container(
+            width: 13,
+            height: 13,
+            decoration: BoxDecoration(
+              color: C.mark,
+              border: Border.all(color: C.onMark),
+            ),
+            child: Icon(Icons.check, size: 10, color: C.onMark),
+          ),
+          Text('MARK SUBMITTED', style: T.ghost(C.onInk)),
+        ],
       ),
-      child: Text('MARK SUBMITTED', style: T.ghost(C.onMark)),
     ),
   );
 }
