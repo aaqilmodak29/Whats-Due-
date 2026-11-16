@@ -875,7 +875,7 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.enterText(
-          find.widgetWithText(TextField, 'e.g. Organic Chemistry'),
+          find.widgetWithText(TextField, 'Add a subject'),
           'Reinforcement Learning',
         );
         await tester.tap(find.bySemanticsLabel('Add subject'));
@@ -889,7 +889,7 @@ void main() {
         expect(
           tester
               .widget<TextField>(
-                find.widgetWithText(TextField, 'e.g. Organic Chemistry'),
+                find.widgetWithText(TextField, 'Add a subject'),
               )
               .controller!
               .text,
@@ -914,7 +914,7 @@ void main() {
 
         final before = store.subjects.length;
         await tester.enterText(
-          find.widgetWithText(TextField, 'e.g. Organic Chemistry'),
+          find.widgetWithText(TextField, 'Add a subject'),
           '   ',
         );
         await tester.tap(find.bySemanticsLabel('Add subject'));
@@ -937,7 +937,7 @@ void main() {
           find.bySemanticsLabel('Use this colour for the new subject').at(5),
         );
         await tester.enterText(
-          find.widgetWithText(TextField, 'e.g. Organic Chemistry'),
+          find.widgetWithText(TextField, 'Add a subject'),
           'Networks',
         );
         await tester.tap(find.bySemanticsLabel('Add subject'));

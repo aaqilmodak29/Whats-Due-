@@ -561,7 +561,7 @@ class _AssignmentCardState extends State<AssignmentCard> {
         ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: _AddRow(
+          child: AddRow(
             controller: _taskController,
             focusNode: _taskFocus,
             hint: 'Add a task',
@@ -743,9 +743,11 @@ class _DragHandle extends StatelessWidget {
 }
 
 /// The task field and its add button. The button is a word, not a box: the
-/// card's one boxed button is its primary action.
-class _AddRow extends StatelessWidget {
-  const _AddRow({
+/// card's one boxed button is its primary action. The subjects panel adds
+/// with the same row, so every add in the app is one shape.
+class AddRow extends StatelessWidget {
+  const AddRow({
+    super.key,
     required this.controller,
     required this.focusNode,
     required this.hint,
