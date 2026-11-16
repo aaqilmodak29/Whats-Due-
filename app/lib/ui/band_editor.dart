@@ -42,8 +42,10 @@ class _GradingSectionState extends State<GradingSection> {
         onTap: () => setState(() => _open = !_open),
         semanticLabel:
             'Grading, $_state, tap to ${_open ? 'collapse' : 'expand'}',
+        // Open, the header gets more room above it: the card under it now
+        // holds a whole form, and the title needs air to head it.
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: EdgeInsets.only(top: _open ? 12 : 4, bottom: 4),
           child: Row(
             spacing: 6,
             children: [
@@ -173,14 +175,15 @@ class _BandEditorState extends State<BandEditor> {
         ),
         // Highest first, the order the bands are read in everywhere else.
         for (var i = bands.length - 1; i >= 0; i--) _row(i, bands[i]),
+        // Outlined ink buttons, the style every other Settings card uses for
+        // its secondary actions.
         Row(
-          spacing: 12,
+          spacing: 8,
           children: [
             if (bands.length < kMaxBands)
-              GhostButton(label: 'Add a band', quiet: true, onPressed: _add),
+              GhostButton(label: 'Add a band', onPressed: _add),
             GhostButton(
               label: 'Reset',
-              quiet: true,
               onPressed: () {
                 store.setBands(kDefaultBands);
                 _forget();
