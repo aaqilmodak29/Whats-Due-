@@ -578,13 +578,22 @@ class _AssignmentCardState extends State<AssignmentCard> {
                 onPressed: () => store.toggleSubmitted(a),
               )
             else
-              _SubmitButton(onPressed: () => store.toggleSubmitted(a)),
+              // Scaled down a touch, never wrapped, on the narrowest phones.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: _SubmitButton(
+                    onPressed: () => store.toggleSubmitted(a),
+                  ),
+                ),
+              ),
             const Spacer(),
             Tap(
               onTap: () => showEditSheet(context, store, a),
               semanticLabel: 'Edit',
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 child: Text('EDIT', style: T.ghost(C.ink)),
               ),
             ),
@@ -618,11 +627,11 @@ class _SubmitButton extends StatelessWidget {
     onTap: onPressed,
     semanticLabel: 'Mark submitted',
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       color: C.ink,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 8,
+        spacing: 7,
         children: [
           // A ticked task's box in the highlighter, outlined so it holds its
           // edge on the night card's pale ink as well as the day's dark one.
