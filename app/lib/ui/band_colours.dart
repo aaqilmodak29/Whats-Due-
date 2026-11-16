@@ -7,24 +7,24 @@ import '../theme.dart';
 /// sheet, the Welcome swatches, the band editor) takes its colour from here,
 /// so a band never reads two ways on two screens.
 ///
-/// Below the pass mark is red. The passing bands climb four stops that move
-/// from grey to green in hue and also jump in lightness, so neighbours tell
-/// apart at a glance even as small swatches:
+/// Below the pass mark is red. The four passing bands each get their own hue
+/// family, so no two of them read as shades of one colour:
 ///
-///  * Pass: slate, the palette's muted grey; lighter than ink, never mistaken
-///    for it.
-///  * Credit: a light sea-green, half slate and half green, lifted towards
-///    the card.
-///  * Distinction: the green mixed six tenths of the way to ink. By day ink
-///    is navy, so this is a deep bottle green, clearly darker than High
-///    Distinction's bright one even as a thin rail. After dark ink is near
-///    white, so it becomes a pale mint, lighter than the bright green and
-///    legible as text on the dark card (the navy mix it replaced sank into
-///    the card, which is that same navy).
-///  * High Distinction: the green itself, at full strength.
+///  * Pass: slate, the palette's muted grey.
+///  * Credit: steel teal, a greyed blue-green between slate and green.
+///  * Distinction: leaf green, the palette's green turned towards yellow.
+///  * High Distinction: the palette's green itself, a blue jade.
 ///
-/// Every stop is mixed from the palette's own tokens, so after dark the same
-/// recipe holds and each band keeps its place in the hue order.
+/// They also climb in brightness, the same way in both themes: Pass is the
+/// quietest, High Distinction the brightest. By day that means Pass is a
+/// dark slate and each step is lighter; after dark Pass is a dim slate and
+/// each step lifts towards the light ink. Every stop stays dark enough to
+/// read as text on the white card by day and light enough on the navy card
+/// after dark, so a band's name can always be written in its colour.
+///
+/// Every stop is a palette token moved to a set brightness (and, for Credit
+/// and Distinction, turned a little round the colour wheel), so each theme's
+/// stops follow its own tokens.
 ///
 /// With more than four passing bands, the extra bands fall evenly between the
 /// stops; with fewer, they take stops spread from Pass to High Distinction.
@@ -49,13 +49,52 @@ Color bandColour(double percent, List<GradeBand> bands) {
 Color colourOfBand(GradeBand band, List<GradeBand> bands) =>
     bandColour(band.min, bands);
 
-/// The four passing stops, lowest first. See [bandColour].
-List<Color> get _stops => [
-  C.muted,
-  Color.lerp(Color.lerp(C.muted, C.green, .5), C.card, .15)!,
-  Color.lerp(C.green, C.ink, .6)!,
-  C.green,
-];
+/// The four passing stops, lowest first. See [bandColour]. The numbers are
+/// relative luminance: by day they rise from 0.055 to the green's own 0.25,
+/// after dark from 0.18 to the green's 0.40.
+List<Color> get _stops {
+  final palette = C.palette;
+  if (identical(palette, _stopsFor)) return _cached;
+  final night = palette.dark;
+  _stopsFor = palette;
+  return _cached = [
+    _atLuminance(C.muted, night ? .18 : .055),
+    _atLuminance(
+      Color.lerp(C.muted, C.green, .5)!,
+      night ? .24 : .10,
+      turn: 30,
+      saturation: .3,
+    ),
+    _atLuminance(C.green, night ? .30 : .14, turn: -38, saturation: .6),
+    C.green,
+  ];
+}
+
+Palette? _stopsFor;
+List<Color> _cached = const [];
+
+/// [colour] turned [turn] degrees round the wheel, optionally re-saturated,
+/// with its lightness set so its relative luminance is [target].
+Color _atLuminance(
+  Color colour,
+  double target, {
+  double turn = 0,
+  double? saturation,
+}) {
+  var hsl = HSLColor.fromColor(colour);
+  hsl = hsl.withHue((hsl.hue + turn) % 360);
+  if (saturation != null) hsl = hsl.withSaturation(saturation);
+  var lo = 0.0, hi = 1.0;
+  for (var i = 0; i < 30; i++) {
+    final mid = (lo + hi) / 2;
+    if (hsl.withLightness(mid).toColor().computeLuminance() < target) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return hsl.withLightness(lo).toColor();
+}
 
 /// A band's lower bound, written the one way the app writes it everywhere:
 /// "75%+". Bands are stored as floors, so the floor is what is shown.
