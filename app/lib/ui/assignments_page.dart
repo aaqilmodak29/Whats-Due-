@@ -390,27 +390,23 @@ class AssignmentsPage extends StatelessWidget {
     );
   }
 
-  /// All, then each subject with something in the current tab, then Unfiled.
+  /// All, then every subject, then Unfiled.
+  ///
+  /// One set on every tab and through every search or window: a chip with
+  /// nothing in view says 0 rather than stepping out, so the row never
+  /// changes shape under the user (it used to drop to one chip on Submitted).
   List<Widget> _subjectChips(int Function(String) inSubject, bool narrowed) {
-    // A subject with no work anywhere yet is offered too: it is new, and
-    // hiding it would make adding it look like it failed.
-    bool offered(String filter) =>
-        view.filter == filter ||
-        inSubject(filter) > 0 ||
-        (filter != filterUnfiled &&
-            !store.items.any((a) => a.subjectId == filter));
     final subjects = [
       for (final s in store.subjects)
-        if (offered(s.id))
-          _Chip(
-            label: s.name,
-            count: inSubject(s.id),
-            dot: s.swatch,
-            on: view.filter == s.id,
-            onTap: () => _select(s.id),
-          ),
-      if (store.active.any((a) => a.subjectId == null) &&
-          offered(filterUnfiled))
+        _Chip(
+          label: s.name,
+          count: inSubject(s.id),
+          dot: s.swatch,
+          on: view.filter == s.id,
+          onTap: () => _select(s.id),
+        ),
+      if (view.filter == filterUnfiled ||
+          store.active.any((a) => a.subjectId == null))
         _Chip(
           label: 'Unfiled',
           count: inSubject(filterUnfiled),
