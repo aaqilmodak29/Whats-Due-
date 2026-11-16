@@ -288,7 +288,7 @@ class AssignmentsPage extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
         ],
 
         // ---- the filters: when, then which subject ----
@@ -312,7 +312,7 @@ class AssignmentsPage extends StatelessWidget {
                 : null,
             chips: chips,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
         ],
 
         // ---- tabs, with the subjects link and the search on the same rule ----
@@ -356,11 +356,11 @@ class AssignmentsPage extends StatelessWidget {
           _FillRest(child: _empty())
         else
           _FitCards(
-            // Under the add panel the list is context for the form, not the
+            // Under either panel the list is context for the form, not the
             // thing being worked on: it shows the cards that fit whole above
             // the nav bar and says how many more there are, rather than
             // leaving one sliced in half by the bar.
-            fit: view.showAdd,
+            fit: panel,
             cards: [
               for (final a in shown)
                 AssignmentCard(
@@ -381,7 +381,9 @@ class AssignmentsPage extends StatelessWidget {
             end: (hidden) => hidden > 0
                 ? _ListEnd(
                     head: '$hidden more open',
-                    note: 'Close the form to see the whole list.',
+                    note: view.showAdd
+                        ? 'Close the form to see the whole list.'
+                        : 'Hide subjects to see the whole list.',
                   )
                 : _ListEnd(
                     head: _endHead(),
@@ -1065,8 +1067,10 @@ class _FilterTray extends StatelessWidget {
         if (window != null)
           Container(
             // The window is a different kind of filter from the subjects, so
-            // a hairline closes it off from them.
+            // a hairline closes it off from them, with the same air either
+            // side of it.
             padding: EdgeInsets.only(right: chips.isEmpty ? 0 : 4),
+            margin: EdgeInsets.only(right: chips.isEmpty ? 0 : 4),
             decoration: chips.isEmpty
                 ? null
                 : BoxDecoration(
