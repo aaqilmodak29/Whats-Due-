@@ -206,6 +206,12 @@ class T {
   /// CSS `h1` — sans 32 / 800 / -.035em.
   static TextStyle get h1 => _sans(32, 800, em: -.035, height: 1.05);
 
+  /// The label over a group of cards (Settings' "APP", "DATA"): the eyebrow's
+  /// tracking, in ink and semibold, because it sits on the paper, where the
+  /// regular weight's hairlines anti-alias to grey and fail contrast.
+  static TextStyle get group =>
+      _mono(10, weight: 600, em: .14, color: C.ink, height: 1);
+
   /// CSS `.flabel` — mono 9 / .12em.
   static TextStyle get flabel => _mono(9, em: .12, color: C.muted);
 

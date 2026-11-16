@@ -27,12 +27,13 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) => PageBody(
     controller: controller,
     title: 'Settings',
-    // Four groups, a wide gap between groups and a narrow one inside them:
-    // the version; how the app reads (grading, appearance); reminders; and
-    // the data on the phone (export, import, erase).
+    // Four groups, each under its own label, with one gap between any two
+    // cards: the version; how the app reads (grading, appearance);
+    // reminders; and the data on the phone (export, import, erase).
     children: [
+      const SettingsGroup('App', first: true),
       UpdateSection(updater: store.updater),
-      const SizedBox(height: SettingsSection.groupGap),
+      const SettingsGroup('Grades & look'),
       // Grading has a card to itself: opened, its switch and band list are
       // one group, and Appearance sharing the card made three unrelated
       // groups at one weight.
@@ -42,7 +43,6 @@ class SettingsPage extends StatelessWidget {
       ),
       const SizedBox(height: SettingsSection.cardGap),
       _appearance(),
-      const SizedBox(height: SettingsSection.groupGap),
       BackupSections(store: store),
     ],
   );
