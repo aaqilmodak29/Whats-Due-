@@ -733,7 +733,6 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
     // The frame of every other sheet in the app (the delete confirm, the edit
     // sheet): a 3px ink rule on top, 16 in from each side, 16 above the
     // headline, 18 from the content to the button row and 20 below it.
-    // Only the calendar runs wider, because Material insets its own grid.
     return Dialog(
       alignment: Alignment.bottomCenter,
       insetPadding: EdgeInsets.zero,
@@ -815,22 +814,20 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
                       ),
                     )
                   else
-                    Padding(
-                      // Material pads its grid 12 inside this, which lands
-                      // the first column's cells on the sheet's 16px edge.
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: SizedBox(
-                        // Material's month row (52) and seven 40px rows
-                        // (weekdays and six weeks) rather than its 48px ones:
-                        // the grid is a quick choice, not the whole screen.
-                        height: _calendarHeight,
-                        child: CalendarDatePicker(
-                          initialDate: _selected,
-                          currentDate: widget.today,
-                          firstDate: widget.first,
-                          lastDate: widget.last,
-                          onDateChanged: _changed,
-                        ),
+                    // Full width: Material insets its grid 12 and each day's
+                    // square 4 more, which puts the squares on the sheet's
+                    // 16px edges.
+                    SizedBox(
+                      // Material's month row (52) and seven 40px rows
+                      // (weekdays and six weeks) rather than its 48px ones:
+                      // the grid is a quick choice, not the whole screen.
+                      height: _calendarHeight,
+                      child: CalendarDatePicker(
+                        initialDate: _selected,
+                        currentDate: widget.today,
+                        firstDate: widget.first,
+                        lastDate: widget.last,
+                        onDateChanged: _changed,
                       ),
                     ),
                   Padding(
