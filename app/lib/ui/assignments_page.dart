@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../filters.dart';
 import '../models.dart';
@@ -282,28 +283,24 @@ class AssignmentsPage extends StatelessWidget {
 
         // ---- the filters: when, then which subject ----
         // The due window is one control that opens its choices; the subjects
-        // follow it and wrap onto a second line rather than running off the
-        // edge, so every chip is whole and the selected one is always in
-        // view. A subject with nothing in the current tab steps out (the
-        // selected one never does).
+        // follow it. When they need a second line they share the two lines
+        // evenly and each line runs the full width, so the filters read as a
+        // two-row block rather than a row with one chip left over. Every chip
+        // stays whole and the selected one is always in view. A subject with
+        // nothing in the current tab steps out (the selected one never does).
         if (showWindow || showChips) ...[
-          Wrap(
+          _BalancedWrap(
             spacing: 4,
-            runSpacing: 6,
+            runSpacing: 4,
             children: [
               if (showWindow)
-                Padding(
-                  // A little more air after the window than between subjects:
-                  // it is a different kind of filter.
-                  padding: EdgeInsets.only(right: showChips ? 4 : 0),
-                  child: _WindowControl(
-                    window: view.window,
-                    count: inWindow,
-                    onPick: (w) => onView(
-                      w == null
-                          ? view.copyWith(clearWindow: true, clearOpenId: true)
-                          : view.copyWith(window: w, clearOpenId: true),
-                    ),
+                _WindowControl(
+                  window: view.window,
+                  count: inWindow,
+                  onPick: (w) => onView(
+                    w == null
+                        ? view.copyWith(clearWindow: true, clearOpenId: true)
+                        : view.copyWith(window: w, clearOpenId: true),
                   ),
                 ),
               ...chips,
@@ -575,7 +572,9 @@ class AssignmentsPage extends StatelessWidget {
 /// The end of a list that has something in it: a short rule and one quiet
 /// line saying this is all of it, then, for a filtered or submitted list, the
 /// sentence on what it is and the way back. Centred, like the empty state, so
-/// the list closes rather than trailing off into bare paper.
+/// the list closes rather than trailing off into bare paper. Extra room
+/// under it, so scrolled to the end the last card and this line stop well
+/// clear of the nav bar rather than tucked against it.
 class _ListEnd extends StatelessWidget {
   const _ListEnd({required this.head, this.note});
 
@@ -584,7 +583,7 @@ class _ListEnd extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
+    padding: const EdgeInsets.fromLTRB(24, 22, 24, 40),
     child: Column(
       children: [
         Container(width: 24, height: 1, color: C.ink),
@@ -751,6 +750,7 @@ class _WindowControl extends StatelessWidget {
         child: Container(
           // A chip like the subject ones beside it, with the chevron that
           // says it opens rather than toggles.
+          alignment: Alignment.center,
           color: on ? C.ink : C.card,
           padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
           child: Row(
@@ -884,6 +884,7 @@ class _Chip extends StatelessWidget {
     onTap: onTap,
     semanticLabel: semanticLabel ?? 'Filter by $label, $count shown',
     child: Container(
+      alignment: Alignment.center,
       color: on ? C.ink : C.card,
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       child: Row(
@@ -1096,4 +1097,187 @@ class _SearchFieldState extends State<_SearchField> {
       suffixIconConstraints: const BoxConstraints(minWidth: 28),
     ),
   );
+}
+
+/// The filter chips, wrapped so the lines look meant. On one line the chips
+/// keep their own widths. When they need more, the chips are shared out so
+/// the lines are as even as they can be, then each line's chips widen by the
+/// same amount to run the full width: two full rows rather than one full row
+/// and an orphan. Chips on a line share its height.
+///
+/// Each chip is laid out at an exact width, so a chip's content should
+/// centre itself (its own [Container.alignment]).
+class _BalancedWrap extends MultiChildRenderObjectWidget {
+  const _BalancedWrap({
+    required this.spacing,
+    required this.runSpacing,
+    required super.children,
+  });
+
+  final double spacing;
+  final double runSpacing;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderBalancedWrap(spacing: spacing, runSpacing: runSpacing);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderBalancedWrap renderObject,
+  ) {
+    renderObject
+      ..spacing = spacing
+      ..runSpacing = runSpacing;
+  }
+}
+
+class _BalancedWrapData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderBalancedWrap extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _BalancedWrapData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _BalancedWrapData> {
+  _RenderBalancedWrap({required double spacing, required double runSpacing})
+    : _spacing = spacing,
+      _runSpacing = runSpacing;
+
+  double _spacing;
+  set spacing(double v) {
+    if (v == _spacing) return;
+    _spacing = v;
+    markNeedsLayout();
+  }
+
+  double _runSpacing;
+  set runSpacing(double v) {
+    if (v == _runSpacing) return;
+    _runSpacing = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _BalancedWrapData) {
+      child.parentData = _BalancedWrapData();
+    }
+  }
+
+  List<RenderBox> get _kids {
+    final out = <RenderBox>[];
+    var child = firstChild;
+    while (child != null) {
+      out.add(child);
+      child = childAfter(child);
+    }
+    return out;
+  }
+
+  double _span(List<double> widths, int from, int to) {
+    var w = _spacing * (to - from - 1);
+    for (var i = from; i < to; i++) {
+      w += widths[i];
+    }
+    return w;
+  }
+
+  /// Where each line starts, as indexes into the chips, with the end index
+  /// last: the fewest lines that fit, split as evenly as possible.
+  List<int> _breaks(List<double> widths, double maxWidth) {
+    final n = widths.length;
+    // The fewest lines, filling greedily.
+    var lines = 1;
+    var line = 0.0;
+    for (var i = 0; i < n; i++) {
+      final add = line == 0 ? widths[i] : line + _spacing + widths[i];
+      if (line > 0 && add > maxWidth) {
+        lines++;
+        line = widths[i];
+      } else {
+        line = add;
+      }
+    }
+    if (lines == 1) return [0, n];
+    // Then the split into that many lines whose widest line is narrowest.
+    // [best] maps (chips placed, lines used) to (widest line, breaks).
+    final best = <(int, int), (double, List<int>)>{(0, 0): (0, [0])};
+    for (var used = 1; used <= lines; used++) {
+      for (var end = used; end <= n; end++) {
+        (double, List<int>)? pick;
+        for (var start = used - 1; start < end; start++) {
+          final before = best[(start, used - 1)];
+          if (before == null) continue;
+          final w = _span(widths, start, end);
+          if (w > maxWidth) continue;
+          final widest = w > before.$1 ? w : before.$1;
+          if (pick == null || widest < pick.$1) {
+            pick = (widest, [...before.$2, end]);
+          }
+        }
+        if (pick != null) best[(end, used)] = pick;
+      }
+    }
+    return best[(n, lines)]?.$2 ?? [0, n];
+  }
+
+  Size _layout(BoxConstraints constraints, {required bool dry}) {
+    final kids = _kids;
+    if (kids.isEmpty) return constraints.smallest;
+    final maxWidth = constraints.maxWidth;
+    final widths = [
+      for (final k in kids)
+        k.getMaxIntrinsicWidth(double.infinity).clamp(0.0, maxWidth),
+    ];
+    final breaks = _breaks(widths, maxWidth);
+    final stretch = breaks.length > 2;
+    var y = 0.0;
+    var widest = 0.0;
+    for (var r = 0; r + 1 < breaks.length; r++) {
+      final from = breaks[r], to = breaks[r + 1];
+      final extra = stretch
+          ? (maxWidth - _span(widths, from, to)) / (to - from)
+          : 0.0;
+      var height = 0.0;
+      for (var i = from; i < to; i++) {
+        final c = BoxConstraints.tightFor(width: widths[i] + extra);
+        final h = dry
+            ? kids[i].getDryLayout(c).height
+            : (kids[i]..layout(c, parentUsesSize: true)).size.height;
+        if (h > height) height = h;
+      }
+      var x = 0.0;
+      for (var i = from; i < to; i++) {
+        final w = widths[i] + extra;
+        if (!dry) {
+          kids[i].layout(
+            BoxConstraints.tightFor(width: w, height: height),
+            parentUsesSize: true,
+          );
+          (kids[i].parentData! as _BalancedWrapData).offset = Offset(x, y);
+        }
+        x += w + _spacing;
+      }
+      final lineWidth = x - _spacing;
+      if (lineWidth > widest) widest = lineWidth;
+      y += height + (r + 2 < breaks.length ? _runSpacing : 0);
+    }
+    return constraints.constrain(Size(widest, y));
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _layout(constraints, dry: true);
+
+  @override
+  void performLayout() {
+    size = _layout(constraints, dry: false);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
 }
