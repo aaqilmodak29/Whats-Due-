@@ -201,7 +201,6 @@ class AssignmentsPage extends StatelessWidget {
         ? _subjectChips(inSubject, narrowed)
         : const <Widget>[];
     final showChips = chips.isNotEmpty;
-    final showWindow = hasWork && !panel;
 
     return PageBody(
       controller: controller,
@@ -268,6 +267,19 @@ class AssignmentsPage extends StatelessWidget {
             // ones with nothing the list is showing fade.
             focus: inView?.contains,
             selectedDue: view.selectedDue,
+            // The due window rides above the strip's legend: both filters on
+            // when sit together, and the subjects get one row to themselves.
+            // Shown and hidden with the strip: with nothing tracked there is
+            // nothing for a window to narrow.
+            legendAction: _WindowControl(
+              window: view.window,
+              count: inWindow,
+              onPick: (w) => onView(
+                w == null
+                    ? view.copyWith(clearWindow: true, clearOpenId: true)
+                    : view.copyWith(window: w, clearOpenId: true),
+              ),
+            ),
             onSelect: (due) => onView(
               view.copyWith(
                 tab: AssignmentTab.open,
@@ -280,35 +292,13 @@ class AssignmentsPage extends StatelessWidget {
           const SizedBox(height: 16),
         ],
 
-        // ---- the filters: when, then which subject ----
-        // The due window is one control that opens its choices; the subjects
-        // follow it and wrap onto a second line rather than running off the
-        // edge, so every chip is whole and the selected one is always in
-        // view. A subject with nothing in the current tab steps out (the
-        // selected one never does).
-        if (showWindow || showChips) ...[
-          Wrap(
-            spacing: 4,
-            runSpacing: 6,
-            children: [
-              if (showWindow)
-                Padding(
-                  // A little more air after the window than between subjects:
-                  // it is a different kind of filter.
-                  padding: EdgeInsets.only(right: showChips ? 4 : 0),
-                  child: _WindowControl(
-                    window: view.window,
-                    count: inWindow,
-                    onPick: (w) => onView(
-                      w == null
-                          ? view.copyWith(clearWindow: true, clearOpenId: true)
-                          : view.copyWith(window: w, clearOpenId: true),
-                    ),
-                  ),
-                ),
-              ...chips,
-            ],
-          ),
+        // ---- which subject ----
+        // One row, never wrapped: long names are shortened for display (the
+        // full name is what a screen reader hears), and if a long list still
+        // runs past the edge the row scrolls, with a fade saying there is
+        // more. Every subject is always offered, at 0 where nothing shows.
+        if (showChips) ...[
+          _ChipRow(children: chips),
           const SizedBox(height: 12),
         ],
 
@@ -732,7 +722,7 @@ class _WindowControl extends StatelessWidget {
             ? 'Due within ${window!.label}, change the due window'
             : 'Due any time, change the due window',
         child: Container(
-          // A chip like the subject ones beside it, with the chevron that
+          // A chip like the subject ones below it, with the chevron that
           // says it opens rather than toggles.
           color: on ? C.ink : C.card,
           padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
@@ -849,6 +839,105 @@ class _NoticeBar extends StatelessWidget {
   );
 }
 
+/// A subject's name as a chip shows it, uppercase: a name of two or more
+/// words running past ten letters has each long word cut after its first
+/// syllable or so (to the end of its first run of consonants after a vowel,
+/// three to five letters), so the chip row fits one line on a phone:
+/// Organic Chemistry is ORG CHEM, Medieval History MED HIST. One word is
+/// never cut: STATISTICS stays whole. Display only; the name itself,
+/// everywhere else and to a screen reader, is untouched.
+String shortSubject(String name) {
+  final upper = name.trim().toUpperCase();
+  final words = upper.split(RegExp(r'\s+'));
+  if (words.length < 2 || upper.length <= 10) return upper;
+  final syllable = RegExp('^[^AEIOUY]*[AEIOUY]+[^AEIOUY]+');
+  String cut(String w) {
+    if (w.length <= 4) return w;
+    var end = syllable.firstMatch(w)?.end ?? w.length;
+    // Too short to read as the word (EC for Economics): one syllable more.
+    if (end < 3) {
+      end += syllable.firstMatch(w.substring(end))?.end ?? 0;
+    }
+    return w.substring(0, end.clamp(3, 5).clamp(0, w.length));
+  }
+
+  return words.map(cut).join(' ');
+}
+
+/// The subject chips on one line. Sized to fit a phone; past that it
+/// scrolls, and a fade on the edge with more beyond it says so, so a chip
+/// cut by the edge reads as "more this way" rather than as a clipped label.
+class _ChipRow extends StatefulWidget {
+  const _ChipRow({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  State<_ChipRow> createState() => _ChipRowState();
+}
+
+class _ChipRowState extends State<_ChipRow> {
+  final _scroll = ScrollController();
+  bool _before = false;
+  bool _after = false;
+
+  static const _fade = 28.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_update);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _update() {
+    if (!mounted || !_scroll.hasClients) return;
+    final p = _scroll.position;
+    if (!p.hasContentDimensions) return;
+    final before = p.extentBefore > .5;
+    final after = p.extentAfter > .5;
+    if (before != _before || after != _after) {
+      setState(() {
+        _before = before;
+        _after = after;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Whether there is more either side is only known once laid out.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+    final row = SingleChildScrollView(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      child: Row(spacing: 4, children: widget.children),
+    );
+    if (!_before && !_after) return row;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) {
+        final edge = r.width <= 0 ? 0.0 : _fade / r.width;
+        return LinearGradient(
+          colors: [
+            _before ? Colors.transparent : C.ink,
+            C.ink,
+            C.ink,
+            _after ? Colors.transparent : C.ink,
+          ],
+          stops: [0, edge, 1 - edge, 1],
+        ).createShader(r);
+      },
+      child: row,
+    );
+  }
+}
+
 /// A filter chip. Off, it is a plain label on the card colour; on, it is
 /// filled ink, so the active filter reads from across the room rather than by
 /// a 2px underline.
@@ -875,19 +964,19 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tap(
     onTap: onTap,
+    // The full name, whatever the chip shows.
     semanticLabel: semanticLabel ?? 'Filter by $label, $count shown',
     child: Container(
       color: on ? C.ink : C.card,
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 5,
+        spacing: 4,
         children: [
           if (dot != null) Dot(dot!),
-          Text(
-            [label.toUpperCase(), ?count?.toString()].join(' '),
-            style: T.chip(on ? C.onInk : C.ink),
-          ),
+          Text(shortSubject(label), style: T.chip(on ? C.onInk : C.ink)),
+          if (count != null)
+            Text('$count', style: T.chip(on ? C.onInk : C.ink)),
         ],
       ),
     ),

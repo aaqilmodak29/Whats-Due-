@@ -240,8 +240,14 @@ void main() {
     appTest(
       'subject chips filter the list',
       (tester, store) async {
-        expect(find.text('ORGANIC CHEMISTRY 2'), findsOne);
-        await tester.tap(find.text('ORGANIC CHEMISTRY 2'));
+        // The chip shows a shortened name; its label carries the full one
+        // and the count.
+        final chip = find.bySemanticsLabel(
+          'Filter by Organic Chemistry, 2 shown',
+        );
+        expect(chip, findsOne);
+        expect(find.text('ORG CHEM'), findsOne);
+        await tester.tap(chip);
         await tester.pumpAndSettle();
 
         expect(find.text('Reaction mechanisms problem set'), findsOne);
@@ -479,9 +485,10 @@ void main() {
       // The chip row scrolls, and this one sits off the right edge of a phone.
       // Tapping it unscrolled quietly hits nothing, which is how an earlier
       // version of this test passed while never applying the filter at all.
-      await tester.ensureVisible(find.text('STATISTICS 1'));
+      final chip = find.bySemanticsLabel('Filter by Statistics, 1 shown');
+      await tester.ensureVisible(chip);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('STATISTICS 1'));
+      await tester.tap(chip);
       await tester.pumpAndSettle();
 
       await tester.tap(
@@ -899,7 +906,13 @@ void main() {
         // step aside while the panel lists the subjects itself).
         await tester.tap(find.text('HIDE SUBJECTS'));
         await tester.pumpAndSettle();
-        expect(find.text('REINFORCEMENT LEARNING 0'), findsOne);
+        // Shortened on the chip; the full name and the count are what it
+        // says to a screen reader.
+        expect(
+          find.bySemanticsLabel('Filter by Reinforcement Learning, 0 shown'),
+          findsOne,
+        );
+        expect(find.text('REINF LEARN'), findsOne);
       },
       seed: _seed(),
       size: const Size(430, 2000),
@@ -1573,9 +1586,12 @@ void main() {
     appTest(
       'search and subject filter both apply',
       (tester, store) async {
-        await tester.ensureVisible(find.text('ORGANIC CHEMISTRY 2'));
+        final chip = find.bySemanticsLabel(
+          'Filter by Organic Chemistry, 2 shown',
+        );
+        await tester.ensureVisible(chip);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('ORGANIC CHEMISTRY 2'));
+        await tester.tap(chip);
         await tester.pumpAndSettle();
 
         await tester.enterText(searchBox(), 'lab');

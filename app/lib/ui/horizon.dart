@@ -40,6 +40,7 @@ class HorizonStrip extends StatefulWidget {
     required this.selectedDue,
     required this.onSelect,
     this.focus,
+    this.legendAction,
   });
 
   final List<Assignment> active;
@@ -49,6 +50,11 @@ class HorizonStrip extends StatefulWidget {
   /// the same count), only faded, so the strip still warns about the whole
   /// fortnight while showing which bars the list below is about.
   final bool Function(Assignment)? focus;
+
+  /// A control set above the legend: the page's due window, so the two
+  /// filters on *when* sit together and the subject chips get a row of their
+  /// own.
+  final Widget? legendAction;
 
   /// `YYYY-MM-DD` of the day being filtered on, or null.
   final String? selectedDue;
@@ -61,6 +67,10 @@ class HorizonStrip extends StatefulWidget {
   static const _days = 14;
   static const _barsHeight = 28.0;
   static const _labelHeight = 16.0;
+
+  /// Room above the legend for [legendAction] and the gap under it: the
+  /// chart's own headroom takes most of the control's height.
+  static const _actionHeight = 12.0;
 
   /// The legend's column: room for `28 AUG → 10 SEP` on one line.
   static const _legendWidth = 112.0;
@@ -98,8 +108,10 @@ class _HorizonStripState extends State<HorizonStrip> {
 
     // The legend sits beside the chart rather than on a row above it: the
     // same two facts, a line of height less, so the list starts sooner.
-    return SizedBox(
-      height: HorizonStrip._barsHeight + 2 + HorizonStrip._labelHeight,
+    const chart = HorizonStrip._barsHeight + 2 + HorizonStrip._labelHeight;
+    final action = widget.legendAction;
+    final strip = SizedBox(
+      height: chart,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -147,25 +159,40 @@ class _HorizonStripState extends State<HorizonStrip> {
             ),
           ),
           Expanded(
-            child: PageView.builder(
-              controller: _pages,
-              itemCount: HorizonStrip.reach * 2 + 1,
-              onPageChanged: (i) => setState(() => _page = i),
-              itemBuilder: (context, i) => Stack(
-                children: [
-                  Row(children: _columns(_startOf(i))),
-                  // Drawn over the columns so the baseline is continuous
-                  // rather than broken by the 3px gaps between them.
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: HorizonStrip._barsHeight,
-                    child: Container(height: 1, color: C.ink),
-                  ),
-                ],
+            child: SizedBox(
+              height: chart,
+              child: PageView.builder(
+                controller: _pages,
+                itemCount: HorizonStrip.reach * 2 + 1,
+                onPageChanged: (i) => setState(() => _page = i),
+                itemBuilder: (context, i) => Stack(
+                  children: [
+                    Row(children: _columns(_startOf(i))),
+                    // Drawn over the columns so the baseline is continuous
+                    // rather than broken by the 3px gaps between them.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: HorizonStrip._barsHeight,
+                      child: Container(height: 1, color: C.ink),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
+        ],
+      ),
+    );
+    if (action == null) return strip;
+    // The action sits over the legend's top-left corner, in the headroom
+    // the chart leaves above its bars, and is not held to the legend's width.
+    return SizedBox(
+      height: chart + HorizonStrip._actionHeight,
+      child: Stack(
+        children: [
+          Positioned(left: 0, right: 0, bottom: 0, child: strip),
+          Positioned(left: 0, top: 0, child: action),
         ],
       ),
     );
