@@ -140,7 +140,7 @@ class _EditSheetState extends State<_EditSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 18),
           LabelledField(
             label: 'Assignment',
             child: TextField(
@@ -153,26 +153,22 @@ class _EditSheetState extends State<_EditSheet> {
               onSubmitted: (_) => _save(),
             ),
           ),
-          const SizedBox(height: kFormGap),
-          // The add panel's row with the one field only an existing
-          // assignment has, the score, on the end: every number box one
-          // width, the date a box and a half. Marks before score: "out of 40,
-          // I got 34". Weighting used to sit here too and has been removed
-          // for now. What the numbers add up to is a line of its own under
-          // the row, full width, rather than a paragraph squeezed beside a box.
+          const SizedBox(height: _kSheetGap),
+          // The date on a row of its own, full width, then the three numbers
+          // in three equal boxes of the same height: four fields in one row
+          // squeezed every box. Marks before score: "out of 40, I got 34".
+          // Weighting used to sit here too and has been removed for now.
+          // What the numbers add up to is a line of its own under them.
+          DueDateField(
+            value: _due,
+            onChanged: (v) => setState(() => _due = v),
+          ),
+          const SizedBox(height: _kSheetGap),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: 8,
             children: [
               Expanded(
-                flex: 3,
-                child: DueDateField(
-                  value: _due,
-                  onChanged: (v) => setState(() => _due = v),
-                ),
-              ),
-              Expanded(
-                flex: 2,
                 child: LabelledField(
                   label: 'Marks',
                   child: NumberField(
@@ -184,7 +180,6 @@ class _EditSheetState extends State<_EditSheet> {
                 ),
               ),
               Expanded(
-                flex: 2,
                 child: LabelledField(
                   label: 'Goal',
                   child: NumberField(
@@ -196,7 +191,6 @@ class _EditSheetState extends State<_EditSheet> {
                 ),
               ),
               Expanded(
-                flex: 2,
                 child: LabelledField(
                   label: 'Your score',
                   child: NumberField(
@@ -209,11 +203,11 @@ class _EditSheetState extends State<_EditSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           // Prose, so sans: the mono data face made two sentences of advice
           // read as a dense log line.
           Text(_marksNote(), style: T.emptyBody.copyWith(color: C.ink)),
-          const SizedBox(height: 18),
+          const SizedBox(height: 26),
           Row(
             spacing: 8,
             children: [
@@ -297,6 +291,11 @@ class SheetDialog extends StatelessWidget {
     ),
   );
 }
+
+/// The edit sheet's gap between its three rows of fields: a step wider than
+/// the add panel's, which has to fit inside the page above the nav bar, so
+/// three stacked rows of boxes still read as three rows.
+const double _kSheetGap = 16;
 
 /// Vertical gap between rows of fields, shared by the add panel and the edit
 /// sheet so the two forms keep one rhythm.
