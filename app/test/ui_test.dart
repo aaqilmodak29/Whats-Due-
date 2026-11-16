@@ -264,7 +264,15 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Week 3 problem set'), findsOne);
-        expect(find.text('SUBMITTED'), findsOne);
+        // The card's own status word; the subject tally under a short list
+        // heads a column with the same word.
+        expect(
+          find.descendant(
+            of: find.byType(AssignmentCard),
+            matching: find.text('SUBMITTED'),
+          ),
+          findsOne,
+        );
         expect(find.text('Comparative essay'), findsNothing);
       },
       seed: _seed(),
