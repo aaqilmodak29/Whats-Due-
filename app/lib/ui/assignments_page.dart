@@ -98,6 +98,9 @@ class AssignmentsPage extends StatelessWidget {
 
   bool get _showSubmitted => view.tab == AssignmentTab.submitted;
 
+  /// Up to this many cards leave room below for the subject tally.
+  static const _shortList = 3;
+
   /// Every filter but the subject one: search, due window and, on the Open
   /// tab, the day picked on the strip. Shared by the list and every count on
   /// the page, so a number never describes something other than what shows.
@@ -203,6 +206,13 @@ class AssignmentsPage extends StatelessWidget {
     final showChips = chips.isNotEmpty;
     final showWindow = hasWork && !panel;
 
+    // Whether a short list gets the subject tally under it.
+    final tally =
+        !panel &&
+        shown.isNotEmpty &&
+        shown.length <= _shortList &&
+        store.subjects.isNotEmpty;
+
     return PageBody(
       controller: controller,
       title: "What's due",
@@ -281,22 +291,15 @@ class AssignmentsPage extends StatelessWidget {
         ],
 
         // ---- the filters: when, then which subject ----
-        // The due window is one control that opens its choices; the subjects
-        // follow it and wrap onto a second line rather than running off the
-        // edge, so every chip is whole and the selected one is always in
-        // view. A subject with nothing in the current tab steps out (the
-        // selected one never does).
+        // One tray on the card colour holding the due window and the
+        // subjects, so however the chips wrap they read as one block with a
+        // straight edge either side, rather than a ragged run of boxes. The
+        // chips are plain labels inside it and only the selected one is
+        // filled; every chip stays whole, wrapping onto the tray's next row.
         if (showWindow || showChips) ...[
-          Wrap(
-            spacing: 4,
-            runSpacing: 6,
-            children: [
-              if (showWindow)
-                Padding(
-                  // A little more air after the window than between subjects:
-                  // it is a different kind of filter.
-                  padding: EdgeInsets.only(right: showChips ? 4 : 0),
-                  child: _WindowControl(
+          _FilterTray(
+            window: showWindow
+                ? _WindowControl(
                     window: view.window,
                     count: inWindow,
                     onPick: (w) => onView(
@@ -304,12 +307,11 @@ class AssignmentsPage extends StatelessWidget {
                           ? view.copyWith(clearWindow: true, clearOpenId: true)
                           : view.copyWith(window: w, clearOpenId: true),
                     ),
-                  ),
-                ),
-              ...chips,
-            ],
+                  )
+                : null,
+            chips: chips,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
         ],
 
         // ---- tabs, with the subjects link and the search on the same rule ----
@@ -375,7 +377,38 @@ class AssignmentsPage extends StatelessWidget {
         if (shown.isNotEmpty)
           _ListEnd(
             head: _endHead(),
-            note: _footer(elsewhere: chipPool.length - shown.length),
+            // With the tally below naming where the rest is, the note
+            // only gives the way back.
+            note: _footer(
+              elsewhere: tally ? 0 : chipPool.length - shown.length,
+            ),
+          ),
+
+        // A short list leaves most of the page bare. What fills it is the
+        // tally the chips only hint at: every subject's open and submitted
+        // work under the same search and window, so a filtered or submitted
+        // view still shows where the rest of the work is.
+        if (tally)
+          _SubjectTally(
+            rows: [
+              for (final s in store.subjects)
+                (s.name, s.swatch as Color?, s.id),
+              if (store.items.any((a) => a.subjectId == null))
+                ('Unfiled', null, filterUnfiled),
+            ]
+                .map(
+                  (r) => _TallyRow(
+                    name: r.$1,
+                    dot: r.$2,
+                    open: openPool.where((a) => _inSubject(a, r.$3)).length,
+                    submitted: submittedPool
+                        .where((a) => _inSubject(a, r.$3))
+                        .length,
+                    on: view.filter == r.$3,
+                  ),
+                )
+                .where((r) => r.open + r.submitted > 0)
+                .toList(),
           ),
 
         if (store.storageBlocked) ...[
@@ -390,27 +423,23 @@ class AssignmentsPage extends StatelessWidget {
     );
   }
 
-  /// All, then each subject with something in the current tab, then Unfiled.
+  /// All, then every subject, then Unfiled.
+  ///
+  /// The set is the same on both tabs and through a search: a subject with
+  /// nothing in the current view stays, counting zero, rather than stepping
+  /// out, so the row keeps its shape whatever is being looked at.
   List<Widget> _subjectChips(int Function(String) inSubject, bool narrowed) {
-    // A subject with no work anywhere yet is offered too: it is new, and
-    // hiding it would make adding it look like it failed.
-    bool offered(String filter) =>
-        view.filter == filter ||
-        inSubject(filter) > 0 ||
-        (filter != filterUnfiled &&
-            !store.items.any((a) => a.subjectId == filter));
     final subjects = [
       for (final s in store.subjects)
-        if (offered(s.id))
-          _Chip(
-            label: s.name,
-            count: inSubject(s.id),
-            dot: s.swatch,
-            on: view.filter == s.id,
-            onTap: () => _select(s.id),
-          ),
-      if (store.active.any((a) => a.subjectId == null) &&
-          offered(filterUnfiled))
+        _Chip(
+          label: s.name,
+          count: inSubject(s.id),
+          dot: s.swatch,
+          on: view.filter == s.id,
+          onTap: () => _select(s.id),
+        ),
+      if (view.filter == filterUnfiled ||
+          store.items.any((a) => a.subjectId == null))
         _Chip(
           label: 'Unfiled',
           count: inSubject(filterUnfiled),
@@ -608,6 +637,147 @@ class _ListEnd extends StatelessWidget {
   );
 }
 
+/// One subject's line in the tally.
+class _TallyRow {
+  const _TallyRow({
+    required this.name,
+    required this.dot,
+    required this.open,
+    required this.submitted,
+    required this.on,
+  });
+
+  final String name;
+  final Color? dot;
+  final int open;
+  final int submitted;
+
+  /// The subject the list is filtered to.
+  final bool on;
+}
+
+/// Every subject's open and submitted counts, under a short list. A quiet
+/// table on the paper, ruled like the tab strip: the subject in sans, the
+/// counts in mono, and a hairline under each row filled green for the share
+/// already submitted. The filtered subject's name is set heavier.
+class _SubjectTally extends StatelessWidget {
+  const _SubjectTally({required this.rows});
+
+  final List<_TallyRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    // One subject is the list itself; the tally only earns its place when it
+    // shows more than that.
+    if (rows.length < 2) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: C.ink)),
+            ),
+            child: Row(
+              children: [
+                Expanded(child: Text('BY SUBJECT', style: T.count(C.ink))),
+                SizedBox(
+                  width: _countWidth,
+                  child: Text(
+                    'OPEN',
+                    style: T.count(C.ink),
+                    textAlign: TextAlign.right,
+                  ),
+                ),
+                SizedBox(
+                  width: _countWidth + 24,
+                  child: Text(
+                    'SUBMITTED',
+                    style: T.count(C.ink),
+                    textAlign: TextAlign.right,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final r in rows) _row(r),
+        ],
+      ),
+    );
+  }
+
+  static const _countWidth = 64.0;
+
+  Widget _row(_TallyRow r) {
+    final total = r.open + r.submitted;
+    return Semantics(
+      label:
+          '${r.name}: ${r.open} open, ${r.submitted} submitted',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 16,
+                  child: r.dot == null
+                      ? null
+                      : Align(alignment: Alignment.centerLeft, child: Dot(r.dot!)),
+                ),
+                Expanded(
+                  child: Text(
+                    r.name,
+                    style: T.body.copyWith(
+                      fontWeight: r.on ? FontWeight.w700 : null,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                SizedBox(
+                  width: _countWidth,
+                  child: Text(
+                    '${r.open}',
+                    style: T.count(C.ink),
+                    textAlign: TextAlign.right,
+                  ),
+                ),
+                SizedBox(
+                  width: _countWidth + 24,
+                  child: Text(
+                    '${r.submitted}',
+                    style: T.count(C.ink),
+                    textAlign: TextAlign.right,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            // The share submitted, on the row's own rule.
+            Row(
+              children: [
+                Expanded(
+                  flex: r.submitted,
+                  child: Container(height: 2, color: C.green),
+                ),
+                Expanded(
+                  flex: total - r.submitted,
+                  child: Container(height: 1, color: C.rule),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Sets [child] in whatever height is left between where it starts and the
 /// bottom of the page, so an empty state sits in the middle of the free space
 /// rather than hugging the filters with bare paper below it. Optically
@@ -751,8 +921,8 @@ class _WindowControl extends StatelessWidget {
         child: Container(
           // A chip like the subject ones beside it, with the chevron that
           // says it opens rather than toggles.
-          color: on ? C.ink : C.card,
-          padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+          color: on ? C.ink : null,
+          padding: const EdgeInsets.fromLTRB(7, 5, 4, 5),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 2,
@@ -769,6 +939,43 @@ class _WindowControl extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The filter tray: the due window, a hairline, then the subject chips, on
+/// one card-coloured block. The rows share one height and one gap, so a
+/// second row lines up under the first instead of trailing off.
+class _FilterTray extends StatelessWidget {
+  const _FilterTray({required this.window, required this.chips});
+
+  final Widget? window;
+  final List<Widget> chips;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    color: C.card,
+    padding: const EdgeInsets.all(4),
+    child: Wrap(
+      spacing: 2,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (window != null)
+          Container(
+            // The window is a different kind of filter from the subjects, so
+            // a hairline closes it off from them.
+            padding: EdgeInsets.only(right: chips.isEmpty ? 0 : 4),
+            decoration: chips.isEmpty
+                ? null
+                : BoxDecoration(
+                    border: Border(right: BorderSide(color: C.rule)),
+                  ),
+            child: window,
+          ),
+        ...chips,
+      ],
+    ),
+  );
 }
 
 /// The title row's triage counts, right-aligned against the +.
@@ -884,8 +1091,8 @@ class _Chip extends StatelessWidget {
     onTap: onTap,
     semanticLabel: semanticLabel ?? 'Filter by $label, $count shown',
     child: Container(
-      color: on ? C.ink : C.card,
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      color: on ? C.ink : null,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 5,
