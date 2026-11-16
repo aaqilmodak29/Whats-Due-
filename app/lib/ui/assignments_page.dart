@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderFlex;
 
 import '../filters.dart';
 import '../models.dart';
@@ -354,9 +355,13 @@ class AssignmentsPage extends StatelessWidget {
         if (shown.isEmpty)
           _FillRest(child: _empty())
         else
-          Column(
-            spacing: 12,
-            children: [
+          _FitCards(
+            // Under the add panel the list is context for the form, not the
+            // thing being worked on: it shows the cards that fit whole above
+            // the nav bar and says how many more there are, rather than
+            // leaving one sliced in half by the bar.
+            fit: view.showAdd,
+            cards: [
               for (final a in shown)
                 AssignmentCard(
                   key: ValueKey(a.id),
@@ -370,18 +375,22 @@ class AssignmentsPage extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
-
-        // The list's end, said once: that this is all of it, and for a
-        // filtered or submitted list what it is and the way back to the rest.
-        if (shown.isNotEmpty)
-          _ListEnd(
-            head: _endHead(),
-            // With the tally below naming where the rest is, the note
-            // only gives the way back.
-            note: _footer(
-              elsewhere: tally ? 0 : chipPool.length - shown.length,
-            ),
+            // The list's end, said once: that this is all of it, and for a
+            // filtered or submitted list what it is and the way back to the
+            // rest.
+            end: (hidden) => hidden > 0
+                ? _ListEnd(
+                    head: '$hidden more open',
+                    note: 'Close the form to see the whole list.',
+                  )
+                : _ListEnd(
+                    head: _endHead(),
+                    // With the tally below naming where the rest is, the
+                    // note only gives the way back.
+                    note: _footer(
+                      elsewhere: tally ? 0 : chipPool.length - shown.length,
+                    ),
+                  ),
           ),
 
         // A short list leaves most of the page bare. What fills it is the
@@ -774,6 +783,99 @@ class _SubjectTally extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The list's cards, then its end line.
+///
+/// With [fit] on, only the leading cards that sit whole inside the first
+/// screen are kept, with room left for the end line, which [end] is told how
+/// many were left out. It measures the way [_FillRest] does: everything shows
+/// for one frame, the cards' bottoms are read against the viewport, and the
+/// count settles. A new viewport height (the keyboard) or a new list starts
+/// the measure again.
+class _FitCards extends StatefulWidget {
+  const _FitCards({required this.fit, required this.cards, required this.end});
+
+  final bool fit;
+  final List<Widget> cards;
+  final Widget Function(int hidden) end;
+
+  @override
+  State<_FitCards> createState() => _FitCardsState();
+}
+
+class _FitCardsState extends State<_FitCards> {
+  /// How many cards fit, once measured.
+  int? _fit;
+  double? _viewport;
+
+  /// The column of cards, whose children are measured.
+  final _column = GlobalKey();
+
+  /// Room kept under the last whole card for the end line and the page's
+  /// bottom padding.
+  static const _reserve = 96.0;
+
+  @override
+  void didUpdateWidget(_FitCards old) {
+    super.didUpdateWidget(old);
+    final same =
+        old.fit == widget.fit &&
+        old.cards.length == widget.cards.length &&
+        [
+          for (var i = 0; i < widget.cards.length; i++)
+            old.cards[i].key == widget.cards[i].key,
+        ].every((e) => e);
+    if (!same) _fit = null;
+  }
+
+  void _measure(Duration _) {
+    if (!mounted || !widget.fit || _fit != null) return;
+    final scrollable = Scrollable.maybeOf(context);
+    final viewport = scrollable?.context.findRenderObject();
+    if (scrollable == null || viewport is! RenderBox) return;
+    final position = scrollable.position;
+    final limit = position.viewportDimension - _reserve;
+    final flex = _column.currentContext?.findRenderObject();
+    if (flex is! RenderFlex || !flex.attached) return;
+    var n = 0;
+    for (var box = flex.firstChild; box != null; box = flex.childAfter(box)) {
+      final bottom =
+          box.localToGlobal(Offset(0, box.size.height), ancestor: viewport).dy +
+          position.pixels;
+      if (bottom > limit) break;
+      n++;
+    }
+    _viewport = position.viewportDimension;
+    // Always keep one card, however short the screen.
+    setState(() => _fit = n < 1 ? 1 : n);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final viewport = Scrollable.maybeOf(context)?.position.hasViewportDimension ==
+            true
+        ? Scrollable.of(context).position.viewportDimension
+        : null;
+    if (_fit != null && viewport != null && viewport != _viewport) _fit = null;
+    if (widget.fit && _fit == null) {
+      WidgetsBinding.instance.addPostFrameCallback(_measure);
+    }
+    final count = widget.fit && _fit != null
+        ? _fit!.clamp(1, widget.cards.length)
+        : widget.cards.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Column(
+          key: _column,
+          spacing: 12,
+          children: widget.cards.take(count).toList(),
+        ),
+        widget.end(widget.cards.length - count),
+      ],
     );
   }
 }
