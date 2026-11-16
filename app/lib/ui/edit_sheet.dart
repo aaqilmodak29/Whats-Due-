@@ -229,20 +229,11 @@ class _EditSheetState extends State<_EditSheet> {
                 label: 'Cancel',
                 onPressed: () => Navigator.of(context).pop(),
               ),
-              // Greyed by its ground, not by fading it: a rule-grey slab with
-              // the word still in ink, so it reads as unavailable and still
-              // reads.
-              Tap(
-                onTap: blocked ? null : _save,
+              CommitButton(
+                label: 'Save',
                 semanticLabel: 'Save changes',
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 9,
-                  ),
-                  color: blocked ? C.rule : C.ink,
-                  child: Text('SAVE', style: T.ghost(blocked ? C.ink : C.onInk)),
-                ),
+                ready: !blocked,
+                onPressed: blocked ? null : _save,
               ),
             ],
           ),
@@ -292,6 +283,62 @@ class SheetDialog extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A form's commit button, shared by the edit sheet's Save and the add
+/// panel's Track it so the two forms have one look for "ready" and one for
+/// "not yet".
+///
+/// Ready is the solid ink block. Not ready is greyed by its ground, not by
+/// fading it: a rule-grey block with the word still in ink, and semibold,
+/// because the regular mono's hairlines go grey on grey. It reads as
+/// unavailable and still reads.
+class CommitButton extends StatelessWidget {
+  const CommitButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.semanticLabel,
+    this.ready = true,
+    this.expand = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  /// Spoken label; [label] when null.
+  final String? semanticLabel;
+
+  /// Whether the form can be committed yet. Only the look: what a tap does
+  /// is [onPressed]'s business.
+  final bool ready;
+
+  /// Full width with the page-level button's padding and type, for the add
+  /// panel's foot.
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = expand ? T.primary : T.ghost();
+    return Tap(
+      onTap: onPressed,
+      semanticLabel: semanticLabel ?? label,
+      child: Container(
+        width: expand ? double.infinity : null,
+        alignment: expand ? Alignment.center : null,
+        padding: expand
+            ? const EdgeInsets.symmetric(vertical: 12)
+            : const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        color: ready ? C.ink : C.rule,
+        child: Text(
+          label.toUpperCase(),
+          style: ready
+              ? style.copyWith(color: C.onInk)
+              : style.copyWith(color: C.ink, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
 }
 
 /// Vertical gap between rows of fields, shared by the add panel and the edit

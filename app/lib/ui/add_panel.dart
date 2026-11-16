@@ -4,7 +4,8 @@ import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'atoms.dart';
-import 'edit_sheet.dart' show DueDateField, kFormGap, kGoalHint, kMarksHint;
+import 'edit_sheet.dart'
+    show CommitButton, DueDateField, kFormGap, kGoalHint, kMarksHint;
 import 'manage_subjects.dart' show Swatch;
 
 /// The "new assignment" panel, revealed by the + button in the header.
@@ -107,6 +108,12 @@ class _AddPanelState extends State<AddPanel> {
   @override
   Widget build(BuildContext context) {
     final creatingSubject = _subjectId == _newSubject;
+    // What [_create] would refuse, said before the tap rather than after.
+    final reason = _title.text.trim().isEmpty
+        ? 'Needs a title'
+        : creatingSubject && _subjectName.text.trim().isEmpty
+        ? 'Needs a subject name'
+        : null;
 
     return Surface(
       topBorder: C.mark,
@@ -123,6 +130,8 @@ class _AddPanelState extends State<AddPanel> {
               style: T.input,
               textInputAction: TextInputAction.done,
               decoration: fieldDecoration(hint: 'e.g. Comparative essay'),
+              // Rebuilt as it is typed, so Track it greys and ungreys.
+              onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _create(),
             ),
           ),
@@ -211,6 +220,7 @@ class _AddPanelState extends State<AddPanel> {
                 style: T.input,
                 textInputAction: TextInputAction.done,
                 decoration: fieldDecoration(hint: 'e.g. Organic Chemistry'),
+                onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => _create(),
               ),
             ),
@@ -232,7 +242,20 @@ class _AddPanelState extends State<AddPanel> {
             ),
           ],
           const SizedBox(height: 16),
-          PrimaryButton(label: 'Track it', onPressed: _create),
+          // The edit sheet's commit look: greyed with its reason while the
+          // form is not ready. A tap still goes to [_create], which puts the
+          // cursor where the missing piece goes.
+          if (reason != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(reason.toUpperCase(), style: T.eyebrow(C.ink)),
+            ),
+          CommitButton(
+            label: 'Track it',
+            ready: reason == null,
+            expand: true,
+            onPressed: _create,
+          ),
         ],
       ),
     );
