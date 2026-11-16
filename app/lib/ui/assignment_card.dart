@@ -596,7 +596,6 @@ class _AssignmentCardState extends State<AssignmentCard> {
               label: 'Edit',
               onPressed: () => showEditSheet(context, store, a),
             ),
-            const SizedBox(width: 4),
             Tap(
               onTap: _confirmDelete,
               semanticLabel: 'Delete assignment',
@@ -632,7 +631,9 @@ class _CardButton extends StatelessWidget {
     onTap: onPressed,
     semanticLabel: label,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      // Narrower than the app's buttons by a pixel a side: the row has to
+      // fit a 360px phone with the delete glyph beside it.
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: primary ? C.mark : null,
         border: Border.all(color: C.ink),
