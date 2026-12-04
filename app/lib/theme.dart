@@ -213,6 +213,15 @@ class T {
   static TextStyle count(Color color) =>
       _mono(11, weight: 600, em: .06, color: color);
 
+  /// A table's column head where the columns are the point (the manage
+  /// panel's Open and Submitted) — mono 11 / 600 / .1em, ink, so it reads
+  /// at arm's length rather than as a footnote.
+  static TextStyle get colHead => _mono(11, weight: 600, em: .1);
+
+  /// The figures under a [colHead] — mono 16 / 600.
+  static TextStyle tally(Color color) =>
+      _mono(16, weight: 600, color: color);
+
   /// CSS `.title` — sans 17 / 700 / -.015em.
   static TextStyle title({bool struck = false}) => _sans(
     17,

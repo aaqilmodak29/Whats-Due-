@@ -138,6 +138,17 @@ Future<void> openGrading(WidgetTester tester) async {
 ///
 /// Matches the current-page label too, so a test can name the destination it
 /// needs without caring which one the app happens to open on.
+/// Opens the manage panel from the tab row's MANAGE menu, for subjects or
+/// (with [semesters]) semesters on their own.
+Future<void> openManage(WidgetTester tester, {bool semesters = false}) async {
+  await tester.tap(find.bySemanticsLabel('Manage subjects or semesters'));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.text(semesters ? 'MANAGE SEMESTERS' : 'MANAGE SUBJECTS').last,
+  );
+  await tester.pumpAndSettle();
+}
+
 Future<void> goTo(WidgetTester tester, String label) async {
   await tester.tap(
     find.bySemanticsLabel(RegExp('^(Go to $label|$label, current page)\$')),
@@ -871,8 +882,7 @@ void main() {
     appTest(
       'a subject can be added from the manage panel',
       (tester, store) async {
-        await tester.tap(find.text('MANAGE SUBJECTS'));
-        await tester.pumpAndSettle();
+        await openManage(tester);
 
         await tester.enterText(
           find.widgetWithText(TextField, 'e.g. Organic Chemistry'),
@@ -896,8 +906,9 @@ void main() {
           isEmpty,
         );
         // And it is a filter chip as soon as the panel is closed (the chips
-        // step aside while the panel lists the subjects itself).
-        await tester.tap(find.text('HIDE SUBJECTS'));
+        // step aside while the panel lists the subjects itself). The panel
+        // closes from the X in its own header.
+        await tester.tap(find.bySemanticsLabel('Close manage subjects'));
         await tester.pumpAndSettle();
         expect(find.text('REINFORCEMENT LEARNING 0'), findsOne);
       },
@@ -909,8 +920,7 @@ void main() {
     appTest(
       'a blank name is refused rather than creating a subject',
       (tester, store) async {
-        await tester.tap(find.text('MANAGE SUBJECTS'));
-        await tester.pumpAndSettle();
+        await openManage(tester);
 
         final before = store.subjects.length;
         await tester.enterText(
@@ -930,8 +940,7 @@ void main() {
     appTest(
       'the chosen colour is the one the subject gets',
       (tester, store) async {
-        await tester.tap(find.text('MANAGE SUBJECTS'));
-        await tester.pumpAndSettle();
+        await openManage(tester);
 
         await tester.tap(
           find.bySemanticsLabel('Use this colour for the new subject').at(5),
@@ -956,8 +965,7 @@ void main() {
     appTest(
       'the panel says how to add one when there are none',
       (tester, store) async {
-        await tester.tap(find.text('MANAGE SUBJECTS'));
-        await tester.pumpAndSettle();
+        await openManage(tester);
         expect(find.textContaining('Name one below'), findsOne);
         // The field is there even with nothing to list.
         expect(find.bySemanticsLabel('Add subject'), findsOne);
@@ -969,10 +977,12 @@ void main() {
     appTest(
       'the manage panel lists subjects',
       (tester, store) async {
-        await tester.tap(find.text('MANAGE SUBJECTS'));
-        await tester.pumpAndSettle();
+        await openManage(tester);
 
-        expect(find.text('SUBJECTS'), findsOne);
+        // Each job is its own headed section.
+        expect(find.text('MANAGE'), findsWidgets);
+        expect(find.text('ADD SUBJECT'), findsOne);
+        expect(find.text('MANAGE SEMESTERS'), findsOne);
         expect(find.text('Organic Chemistry'), findsOne);
         expect(find.text('Medieval History'), findsOne);
       },
@@ -984,8 +994,7 @@ void main() {
     appTest(
       'recolouring cycles through the palette',
       (tester, store) async {
-        await tester.tap(find.text('MANAGE SUBJECTS'));
-        await tester.pumpAndSettle();
+        await openManage(tester);
 
         final before = store.subjects.first.color;
         await tester.tap(
@@ -1004,8 +1013,7 @@ void main() {
     appTest(
       'deleting a subject unfiles its work instead of losing it',
       (tester, store) async {
-        await tester.tap(find.text('MANAGE SUBJECTS'));
-        await tester.pumpAndSettle();
+        await openManage(tester);
 
         await tester.tap(
           find.bySemanticsLabel('Delete subject Organic Chemistry'),
@@ -1022,6 +1030,91 @@ void main() {
       },
       seed: _seed(),
       size: const Size(430, 2000),
+      tab: 'Assignments',
+    );
+  });
+
+  group('manage panel', () {
+    appTest(
+      'closes from the X in its header',
+      (tester, store) async {
+        await openManage(tester);
+        expect(find.text('Manage subjects'), findsOne);
+        await tester.tap(find.bySemanticsLabel('Close manage subjects'));
+        await tester.pumpAndSettle();
+        expect(find.text('Manage subjects'), findsNothing);
+        expect(find.text('ADD SUBJECT'), findsNothing);
+      },
+      seed: _seed(),
+      size: const Size(430, 2000),
+      tab: 'Assignments',
+    );
+
+    appTest(
+      'semesters open on their own from the manage menu',
+      (tester, store) async {
+        await openManage(tester, semesters: true);
+        expect(find.text('Manage semesters'), findsOne);
+        expect(find.text('MANAGE SEMESTERS'), findsOne);
+        // Only the semesters: no subject list and no add-subject form.
+        expect(find.text('ADD SUBJECT'), findsNothing);
+        expect(find.bySemanticsLabel('Add subject'), findsNothing);
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Add a semester'),
+          'Sem 1',
+        );
+        await tester.tap(find.bySemanticsLabel('Add semester'));
+        await tester.pumpAndSettle();
+        expect(store.semesters.single.name, 'Sem 1');
+
+        await tester.tap(find.bySemanticsLabel('Close manage semesters'));
+        await tester.pumpAndSettle();
+        expect(find.text('Manage semesters'), findsNothing);
+      },
+      seed: _seed(),
+      size: const Size(430, 2000),
+      tab: 'Assignments',
+    );
+
+    appTest(
+      'subjects the list is hiding have a labelled section of their own',
+      (tester, store) async {
+        final now = store.addSemester('Now')!;
+        final past = store.addSemester('Past')!;
+        store.setSubjectSemester(store.subjects[0], past.id); // Chemistry
+        store.setSubjectSemester(store.subjects[1], now.id); // Statistics
+        store.setSemesterFilter(now.id);
+        await tester.pumpAndSettle();
+
+        await openManage(tester);
+        expect(find.text('HIDDEN SUBJECTS (1)'), findsOne);
+        // Folded until asked for.
+        expect(find.text('Organic Chemistry'), findsNothing);
+        await tester.tap(find.bySemanticsLabel('Show 1 hidden subject'));
+        await tester.pumpAndSettle();
+        expect(find.text('Organic Chemistry'), findsOne);
+        expect(find.text('IN ANOTHER SEMESTER'), findsOne);
+      },
+      seed: _seed(),
+      size: const Size(430, 2400),
+      tab: 'Assignments',
+    );
+  });
+
+  group('add button', () {
+    appTest(
+      'floats at the bottom right of the page',
+      (tester, store) async {
+        final fab = find.bySemanticsLabel('Add assignment');
+        expect(fab, findsOne);
+        final size = tester.getSize(find.byType(Scaffold).first);
+        final at = tester.getCenter(fab);
+        expect(at.dx, greaterThan(size.width * 0.75));
+        expect(at.dy, greaterThan(size.height * 0.6));
+      },
+      seed: _seed(),
+      size: const Size(430, 932),
       tab: 'Assignments',
     );
   });
@@ -2197,9 +2290,8 @@ void main() {
     appTest(
       'a semester can be added, renamed and deleted from the manage panel',
       (tester, store) async {
-        await tester.tap(find.text('MANAGE SUBJECTS'));
-        await tester.pumpAndSettle();
-        expect(find.text('SEMESTERS'), findsOne);
+        await openManage(tester);
+        expect(find.text('MANAGE SEMESTERS'), findsOne);
 
         await tester.enterText(
           find.widgetWithText(TextField, 'Add a semester'),
@@ -2231,8 +2323,7 @@ void main() {
       'a subject is assigned a semester from its row in the manage panel',
       (tester, store) async {
         store.addSemester('Semester 2, 2026');
-        await tester.tap(find.text('MANAGE SUBJECTS'));
-        await tester.pumpAndSettle();
+        await openManage(tester);
 
         await tester.tap(find.bySemanticsLabel(RegExp('^Semester for Statistics')));
         await tester.pumpAndSettle();
@@ -2251,8 +2342,7 @@ void main() {
       'a new subject can be filed under a semester as it is added',
       (tester, store) async {
         store.addSemester('Sem 1');
-        await tester.tap(find.text('MANAGE SUBJECTS'));
-        await tester.pumpAndSettle();
+        await openManage(tester);
 
         await tester.tap(find.bySemanticsLabel(RegExp('^Semester for the new subject')));
         await tester.pumpAndSettle();

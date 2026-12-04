@@ -308,72 +308,17 @@ class _GradesPageState extends State<GradesPage> {
     return out;
   }
 
-  /// The colours and marks every card uses, explained once under the last
-  /// card, at a size meant to be read: first the bar's parts, each drawn the
-  /// way the bar draws it with a plain sentence beside it, then the bands
-  /// high to low with every subject placed in the band it sits in now.
+  /// The bands, explained once under the last card: high to low, with every
+  /// subject placed in the band it sits in now. Nothing when there is only
+  /// one band, as there is then nothing to tell apart.
   Widget _key(List<SubjectGrade> grades) {
-    final toCome = grades.any((g) => g.remainingOutOf > 0);
-    final goals = grades.any(
-      (g) => _subjectOf(g.subjectId)?.goalPercent != null,
-    );
     final ordered = bands.reversed.toList();
-    final lettered = ordered.length >= 2;
-
-    // Banked takes whichever band colour the subject is in, so its swatch
-    // shows the scale, high to low.
-    final bankedSwatch = lettered
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final b in ordered)
-                Expanded(child: ColoredBox(color: colourOfBand(b, bands))),
-            ],
-          )
-        : ColoredBox(color: C.ink);
-
+    if (ordered.length < 2) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _keyHeading('Reading the bar'),
-        _barKeyRow(
-          bankedSwatch,
-          'Banked',
-          lettered
-              ? 'Marks earned, in the colour of your band'
-              : 'Marks earned so far',
-        ),
-        _barKeyRow(
-          ColoredBox(color: C.rule),
-          'Dropped',
-          'Marks lost on work already marked',
-        ),
-        if (toCome)
-          _barKeyRow(
-            DecoratedBox(
-              decoration: BoxDecoration(border: Border.all(color: C.muted)),
-            ),
-            'To come',
-            'Work with a total but no score yet',
-          ),
-        if (goals)
-          _barKeyRow(
-            Center(
-              child: SizedBox(
-                width: 2,
-                height: _barBox,
-                child: ColoredBox(color: C.ink),
-              ),
-            ),
-            'Goal',
-            'The grade you are aiming for',
-            boxed: false,
-          ),
-        if (lettered) ...[
-          const SizedBox(height: 12),
-          _keyHeading('Bands, and where each subject sits'),
-          for (final b in ordered) _bandKeyRow(b, grades),
-        ],
+        _keyHeading('Bands, and where each subject sits'),
+        for (final b in ordered) _bandKeyRow(b, grades),
       ],
     );
   }
@@ -385,32 +330,6 @@ class _GradesPageState extends State<GradesPage> {
       children: [
         Text(text.toUpperCase(), style: T.eyebrow(C.ink)),
         Expanded(child: Container(height: 1, color: C.rule)),
-      ],
-    ),
-  );
-
-  /// One part of the bar: drawn at the bar's own height, named in mono,
-  /// explained in a sentence.
-  Widget _barKeyRow(
-    Widget swatch,
-    String name,
-    String meaning, {
-    bool boxed = true,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      spacing: 12,
-      children: [
-        SizedBox(
-          width: 36,
-          height: boxed ? _barHeight : _barBox,
-          child: swatch,
-        ),
-        SizedBox(
-          width: 64,
-          child: Text(name.toUpperCase(), style: T.count(C.ink)),
-        ),
-        Expanded(child: Text(meaning, style: _meta)),
       ],
     ),
   );
