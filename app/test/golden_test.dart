@@ -377,7 +377,9 @@ void main() {
     // Adding lives here now as well as in the add-assignment panel.
     await _boot(tester, const Size(430, 1500), seed: _seed());
     await _goTo(tester, 'Assignments');
-    await tester.tap(find.text('MANAGE SUBJECTS'));
+    await tester.tap(find.bySemanticsLabel('Manage subjects or semesters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MANAGE SUBJECTS').last);
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(WhatsDueApp),

@@ -65,6 +65,9 @@ class HorizonStrip extends StatefulWidget {
   /// The legend's column: room for `28 AUG → 10 SEP` on one line.
   static const _legendWidth = 112.0;
 
+  /// The gap between the legend and the first day's column.
+  static const _legendGap = 16.0;
+
   /// Pages either side of the current fortnight — about seven years each way.
   /// Unbounded in every sense that matters for coursework, without an infinite
   /// builder that can never say how far it goes.
@@ -146,6 +149,9 @@ class _HorizonStripState extends State<HorizonStrip> {
               ],
             ),
           ),
+          // Air between the legend and the chart, so the dates do not run
+          // into the first column.
+          const SizedBox(width: HorizonStrip._legendGap),
           Expanded(
             child: PageView.builder(
               controller: _pages,

@@ -248,6 +248,42 @@ class IconSquare extends StatelessWidget {
   );
 }
 
+/// The page's floating add button, bottom right where a thumb reaches it: an
+/// [IconSquare] at the size of a Material FAB, square-cornered and flat like
+/// everything else. Inverts to a close while the panel it opens is open.
+class AddFab extends StatelessWidget {
+  const AddFab({
+    super.key,
+    required this.open,
+    required this.onPressed,
+    required this.semanticLabel,
+  });
+
+  final bool open;
+  final VoidCallback onPressed;
+  final String semanticLabel;
+
+  @override
+  Widget build(BuildContext context) => Tap(
+    onTap: onPressed,
+    semanticLabel: semanticLabel,
+    child: Container(
+      width: 56,
+      height: 56,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: open ? C.card : C.ink,
+        border: Border.all(color: C.ink, width: 1.5),
+      ),
+      child: Icon(
+        open ? Icons.close : Icons.add,
+        size: 28,
+        color: open ? C.ink : C.onInk,
+      ),
+    ),
+  );
+}
+
 /// The small dismiss/remove affordance used in task rows, subject rows and the
 /// date field. A Material icon rather than a `✕` glyph — see [IconSquare].
 class CloseGlyph extends StatelessWidget {

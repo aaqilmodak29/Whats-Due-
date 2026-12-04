@@ -30,7 +30,7 @@ class AssignmentsView {
     this.filter = filterAll,
     this.selectedDue,
     this.openId,
-    this.showManage = false,
+    this.manage,
     this.showAdd = false,
     this.query = '',
     this.window,
@@ -45,7 +45,9 @@ class AssignmentsView {
   /// The expanded card, if any.
   final String? openId;
 
-  final bool showManage;
+  /// The manage panel, if open, and which job it was opened for.
+  final ManageMode? manage;
+  bool get showManage => manage != null;
   final bool showAdd;
 
   /// Free text matched against assignment titles.
@@ -59,19 +61,20 @@ class AssignmentsView {
     String? filter,
     String? selectedDue,
     String? openId,
-    bool? showManage,
+    ManageMode? manage,
     bool? showAdd,
     String? query,
     DueWindow? window,
     bool clearSelectedDue = false,
     bool clearOpenId = false,
     bool clearWindow = false,
+    bool clearManage = false,
   }) => AssignmentsView(
     tab: tab ?? this.tab,
     filter: filter ?? this.filter,
     selectedDue: clearSelectedDue ? null : (selectedDue ?? this.selectedDue),
     openId: clearOpenId ? null : (openId ?? this.openId),
-    showManage: showManage ?? this.showManage,
+    manage: clearManage ? null : (manage ?? this.manage),
     showAdd: showAdd ?? this.showAdd,
     query: query ?? this.query,
     window: clearWindow ? null : (window ?? this.window),
@@ -217,31 +220,16 @@ class AssignmentsPage extends StatelessWidget {
       semester: id == _allSemesters ? null : id,
     ).where((a) => _inSubject(a, view.filter)).length;
 
-    return PageBody(
+    final page = PageBody(
       controller: controller,
       title: "What's due",
       // The triage counts ride in the title row rather than on a line of their
       // own. A zero says nothing, so only counts that are there make it; how
       // much is open is on the tab. A waiting update has its own line below.
-      action: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 14,
-        children: [
-          _HeaderNotes(
-            lines: [
-              if (overdue > 0) '$overdue overdue',
-              if (thisWeek > 0) '$thisWeek due within 7 days',
-            ],
-          ),
-          IconSquare(
-            icon: view.showAdd ? Icons.close : Icons.add,
-            open: view.showAdd,
-            semanticLabel: view.showAdd
-                ? 'Close the add panel'
-                : 'Add assignment',
-            onPressed: () => onView(view.copyWith(showAdd: !view.showAdd)),
-          ),
+      action: _HeaderNotes(
+        lines: [
+          if (overdue > 0) '$overdue overdue',
+          if (thisWeek > 0) '$thisWeek due within 7 days',
         ],
       ),
       children: [
@@ -266,8 +254,8 @@ class AssignmentsPage extends StatelessWidget {
         const SizedBox(height: 14),
         _UpdateLine(store: store, onUpdate: onOpenSettings),
 
-        // Straight under the + that opened it, with the strip and the filters
-        // stepped aside, so the form is the first thing on the page.
+        // At the top of the page, with the strip and the filters stepped
+        // aside, so the form is the first thing on it.
         if (view.showAdd) ...[
           AddPanel(
             store: store,
@@ -289,8 +277,14 @@ class AssignmentsPage extends StatelessWidget {
           ),
           const SizedBox(height: 16),
         ],
-        if (view.showManage) ...[
-          ManageSubjects(store: store),
+        if (view.manage case final mode?) ...[
+          ManageSubjects(
+            // Keyed by its job, so switching between the two starts fresh.
+            key: ValueKey(mode),
+            store: store,
+            mode: mode,
+            onClose: () => onView(view.copyWith(clearManage: true)),
+          ),
           const SizedBox(height: 12),
         ],
 
@@ -450,6 +444,39 @@ class AssignmentsPage extends StatelessWidget {
             style: T.eyebrow(C.red),
           ),
         ],
+
+        // Room to scroll the last card clear of the add button.
+        const SizedBox(height: _kFabClearance),
+      ],
+    );
+
+    // The add button floats bottom right, where a thumb already is, over
+    // the page rather than in the title row at the top of it.
+    return Stack(
+      children: [
+        page,
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: AddFab(
+            open: view.showAdd,
+            semanticLabel: view.showAdd
+                ? 'Close the add panel'
+                : 'Add assignment',
+            onPressed: () {
+              final opening = !view.showAdd;
+              onView(view.copyWith(showAdd: opening));
+              // The form opens at the top of the page; bring it into view.
+              if (opening && controller.hasClients) {
+                controller.animateTo(
+                  0,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                );
+              }
+            },
+          ),
+        ),
       ],
     );
   }
@@ -499,10 +526,15 @@ class AssignmentsPage extends StatelessWidget {
     ];
   }
 
-  Widget _manageButton() => EyebrowButton(
-    label: view.showManage ? 'Hide subjects' : 'Manage subjects',
-    color: C.ink,
-    onPressed: () => onView(view.copyWith(showManage: !view.showManage)),
+  /// Subjects and semesters each open straight from here, as entries in one
+  /// small menu, so neither is buried inside the other.
+  Widget _manageButton() => _ManageMenu(
+    current: view.manage,
+    onPick: (mode) => onView(
+      view.manage == mode
+          ? view.copyWith(clearManage: true)
+          : view.copyWith(manage: mode),
+    ),
   );
 
   String? get _subjectName => switch (view.filter) {
@@ -694,8 +726,9 @@ class _FillRest extends StatefulWidget {
 class _FillRestState extends State<_FillRest> {
   double _height = 0;
 
-  /// The list's own bottom padding, which the free space does not include.
-  static const _pagePadding = 32.0;
+  /// The list's own bottom padding and the room left under it for the add
+  /// button, neither of which the free space includes.
+  static const _pagePadding = 32.0 + _kFabClearance;
 
   void _measure(Duration _) {
     if (!mounted) return;
@@ -721,6 +754,82 @@ class _FillRestState extends State<_FillRest> {
       child: Align(alignment: const Alignment(0, -0.2), child: widget.child),
     );
   }
+}
+
+/// How far the list runs on past its last card, so the floating add button
+/// never sits on top of it.
+const double _kFabClearance = 72;
+
+/// The tab row's MANAGE link: opens a menu with Manage subjects and Manage
+/// semesters, the open one marked the way a menu chip marks its choice.
+class _ManageMenu extends StatelessWidget {
+  const _ManageMenu({required this.current, required this.onPick});
+
+  final ManageMode? current;
+  final ValueChanged<ManageMode> onPick;
+
+  static const _entries = [
+    (ManageMode.subjects, 'Manage subjects'),
+    (ManageMode.semesters, 'Manage semesters'),
+  ];
+
+  Future<void> _open(BuildContext context) async {
+    final box = context.findRenderObject()! as RenderBox;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final bottomRight = box.localToGlobal(
+      Offset(box.size.width, box.size.height + 4),
+      ancestor: overlay,
+    );
+    final picked = await showMenu<ManageMode>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromPoints(bottomRight - const Offset(1, 0), bottomRight),
+        Offset.zero & overlay.size,
+      ),
+      color: C.card,
+      elevation: 0,
+      shape: RoundedRectangleBorder(side: BorderSide(color: C.ink, width: 1.5)),
+      menuPadding: const EdgeInsets.symmetric(vertical: 4),
+      constraints: const BoxConstraints(minWidth: 200),
+      items: [
+        for (final (mode, label) in _entries)
+          PopupMenuItem<ManageMode>(
+            value: mode,
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Container(
+              color: mode == current ? C.ink : null,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              child: Text(
+                label.toUpperCase(),
+                style: T.tab(mode == current ? C.onInk : C.ink),
+              ),
+            ),
+          ),
+      ],
+    );
+    if (picked != null) onPick(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) => Builder(
+    builder: (context) => Tap(
+      onTap: () => _open(context),
+      semanticLabel: 'Manage subjects or semesters',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 2,
+          children: [
+            Text('MANAGE', style: T.eyebrow(C.ink)),
+            Icon(Icons.expand_more, size: 14, color: C.ink),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// One choice in a [_MenuChip]: what it reads, what a screen reader says,
